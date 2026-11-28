@@ -94,7 +94,7 @@
                         <svg class="ico" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.4"/><path d="M13 13l3.4 3.4"/></svg>
                         <input type="text" class="search" id="searchInput" placeholder="搜索姓名 / 电话…" style="width:220px">
                     </label>
-                    <button class="btn btn-primary" id="btnAdd">
+                    <button class="btn btn-primary" id="btnAdd" data-perm="POST /api/captains">
                         <svg class="ico" viewBox="0 0 20 20"><path d="M10 4.2v11.6M4.2 10h11.6"/></svg>
                         新增车长
                     </button>
@@ -225,6 +225,7 @@
     async function load() {
         try {
             captains = await api('/api/captains') || [];
+            await loadWritePerms('/api/captains');
             render();
             locate();
         } catch (err) { toast('加载失败：' + err.message, true); }
@@ -257,8 +258,8 @@
             '<td class="mono">' + (c.phone ? esc(c.phone) : '<span class="muted">—</span>') + '</td>' +
             '<td>' + maskedCell(c.idCardNumber) + '</td>' +
             '<td class="col-actions">' +
-            '<button class="btn btn-sm" data-edit="' + c.id + '">编辑</button> ' +
-            '<button class="btn btn-sm btn-danger" data-del="' + c.id + '">删除</button></td>' +
+            (can('/api/captains', 'PUT') ? '<button class="btn btn-sm" data-edit="' + c.id + '">编辑</button> ' : '') +
+            (can('/api/captains', 'DELETE') ? '<button class="btn btn-sm btn-danger" data-del="' + c.id + '">删除</button>' : '') + '</td>' +
             '</tr>'
         ).join('');
         tbody.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openModal(parseInt(b.dataset.edit))));

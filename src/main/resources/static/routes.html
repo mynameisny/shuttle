@@ -55,7 +55,7 @@
                     <select class="select" id="tagFilter" style="width:150px">
                         <option value="">全部标签</option>
                     </select>
-                    <button class="btn btn-primary" id="btnAdd">新增线路</button>
+                    <button class="btn btn-primary" id="btnAdd" data-perm="POST /api/routes">新增线路</button>
                     <a class="btn" href="stops.html">站点维护</a>
                     <a class="btn" href="map.html">绘图</a>
                 </div>
@@ -176,6 +176,7 @@
             $('tagFilter').innerHTML = '<option value="">全部标签</option>' +
                 networks.map(x => '<option value="' + esc(x.networkId) + '">' + esc(x.networkName || x.networkId) + '</option>').join('');
             $('tagFilter').value = curTag || '';
+            await loadWritePerms('/api/routes');
             render();
             locate();
         } catch (err) { toast('加载失败：' + err.message, true); }
@@ -236,8 +237,8 @@
                 '<td>' + renderTags(tagsByPk[r.id] || []) + '</td>' +
                 '<td class="col-actions">' +
                 '<a class="btn btn-sm btn-primary" href="trips.html?routePk=' + r.id + '">班次</a> ' +
-                '<button class="btn btn-sm" data-edit="' + r.id + '">编辑</button> ' +
-                '<button class="btn btn-sm btn-danger" data-del="' + r.id + '">删除</button> ' +
+                (can('/api/routes', 'PUT') ? '<button class="btn btn-sm" data-edit="' + r.id + '">编辑</button> ' : '') +
+                (can('/api/routes', 'DELETE') ? '<button class="btn btn-sm btn-danger" data-del="' + r.id + '">删除</button> ' : '') +
                 '<a class="btn btn-sm" href="stops.html?routePk=' + r.id + '">站点</a> ' +
                 '<a class="btn btn-sm" href="map.html?routePk=' + r.id + '">绘图</a></td>' +
                 '</tr>';

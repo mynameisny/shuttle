@@ -8,6 +8,7 @@ import me.ningyu.app.shuttle.iam.application.UserService;
 import me.ningyu.app.shuttle.iam.domain.IamUser;
 import me.ningyu.app.shuttle.model.iam.AssignRolesRequest;
 import me.ningyu.app.shuttle.model.iam.CreateUserRequest;
+import me.ningyu.app.shuttle.model.iam.GrantPermissionRequest;
 import me.ningyu.app.shuttle.model.iam.ResetPasswordRequest;
 import me.ningyu.app.shuttle.model.iam.UpdateUserRequest;
 import org.springframework.http.ResponseEntity;
@@ -79,6 +80,29 @@ public class IamUserController
     public ResponseEntity<Void> assignRoles(@PathVariable Long id, @RequestBody AssignRolesRequest request)
     {
         userService.assignRoles(id, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/permissions")
+    @Operation(summary = "用户级直接权限列表")
+    public ResponseEntity<List<List<String>>> permissions(@PathVariable Long id)
+    {
+        return ResponseEntity.ok(userService.permissionsOf(id));
+    }
+
+    @PostMapping("/{id}/permissions")
+    @Operation(summary = "授予用户级权限")
+    public ResponseEntity<Void> grantPermission(@PathVariable Long id, @Valid @RequestBody GrantPermissionRequest request)
+    {
+        userService.grantPermission(id, request.resource(), request.action(), request.eftOrDefault());
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}/permissions")
+    @Operation(summary = "撤销用户级权限")
+    public ResponseEntity<Void> revokePermission(@PathVariable Long id, @Valid @RequestBody GrantPermissionRequest request)
+    {
+        userService.revokePermission(id, request.resource(), request.action(), request.eftOrDefault());
         return ResponseEntity.noContent().build();
     }
 }

@@ -318,6 +318,7 @@
                 api(API.inbox + '?recipientId=' + encodeURIComponent(v)),
                 api(API.inbox + '/unread-count?recipientId=' + encodeURIComponent(v))
             ]);
+            await loadWritePerms('/api/notifications');
             renderInbox(list || [], unread || 0);
         } catch (err) { toast('查询失败：' + err.message, true); }
     }
@@ -351,7 +352,7 @@
                 '<td class="muted" style="font-size:12px">' + esc(fmtTime(m.createdDate)) + '</td>' +
                 '<td class="col-actions">' +
                 '<button class="btn btn-sm" data-view="' + m.id + '">查看</button> ' +
-                (isRead ? '' : '<button class="btn btn-sm btn-primary" data-read="' + m.id + '">标记已读</button>') +
+                (isRead || !can('/api/notifications', 'PUT') ? '' : '<button class="btn btn-sm btn-primary" data-read="' + m.id + '">标记已读</button>') +
                 '</td></tr>';
         }).join('');
         tbody.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => openInbox(parseInt(b.dataset.view))));

@@ -130,7 +130,7 @@
                         </button>
                         <div class="col-panel" id="colPanel" style="display:none"></div>
                     </div>
-                    <button class="btn btn-primary" id="btnAdd">
+                    <button class="btn btn-primary" id="btnAdd" data-perm="POST /api/drivers">
                         <svg class="ico" viewBox="0 0 20 20"><path d="M10 4.2v11.6M4.2 10h11.6"/></svg>
                         新增司机
                     </button>
@@ -235,6 +235,7 @@
     async function load() {
         try {
             drivers = await api(API.drivers) || [];
+            await loadWritePerms('/api/drivers');
             render();
             locate();
         } catch (err) { toast('加载失败：' + err.message, true); }
@@ -328,9 +329,12 @@
         { key: 'licenseNumber', label: '驾驶证编号', cell: d => '<td>' + maskedCell(d.licenseNumber) + '</td>' },
         { key: 'idCardNumber', label: '身份证号', cell: d => '<td>' + maskedCell(d.idCardNumber) + '</td>' },
         { key: 'createdDate', label: '录入时间', cell: d => '<td class="muted mono">' + fmtDate(d.createdDate) + '</td>' },
-        { key: 'actions', label: '操作', required: true, cell: d =>
-            '<td class="col-actions"><button class="btn btn-sm" data-edit="' + d.id + '">编辑</button> ' +
-            '<button class="btn btn-sm btn-danger" data-del="' + d.id + '">删除</button></td>' }
+        { key: 'actions', label: '操作', required: true, cell: d => {
+            const btns = [];
+            if (can('/api/drivers', 'PUT')) btns.push('<button class="btn btn-sm" data-edit="' + d.id + '">编辑</button>');
+            if (can('/api/drivers', 'DELETE')) btns.push('<button class="btn btn-sm btn-danger" data-del="' + d.id + '">删除</button>');
+            return '<td class="col-actions">' + btns.join(' ') + '</td>';
+        } }
     ];
 
     const COL_KEY = 'shuttle.drivers.hiddenCols';

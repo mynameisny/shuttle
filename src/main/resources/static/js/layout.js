@@ -92,15 +92,21 @@ const MENU = [
     {
         group: '通知中心',
         items: [
-            { key: 'notification.rules', name: '通知规则', icon: 'alert', href: 'notification-rules.html', ready: true },
-            { key: 'notification.records', name: '通知记录', icon: 'inBox', href: 'notification-records.html', ready: true }
+            { key: 'notification.rules', name: '通知规则', icon: 'alert', href: 'notification-rules.html', ready: true,
+                perm: { resource: '/api/notification-rules', action: 'GET' } },
+            { key: 'notification.records', name: '通知记录', icon: 'inBox', href: 'notification-records.html', ready: true,
+                perm: { resource: '/api/notifications', action: 'GET' } }
         ]
     },
     {
         group: '系统',
         items: [
             {
-                key: 'system', name: '系统管理', icon: 'settings', children: [
+                // perm 声明该菜单项对应的后端资源与动作，无权限时整项（含子项）不渲染。
+                // 系统管理承载账号/角色（/api/iam/**），仅 ADMIN 可访问，OPERATOR/VIEWER 不可见。
+                key: 'system', name: '系统管理', icon: 'settings',
+                perm: { resource: '/api/iam/users', action: 'GET' },
+                children: [
                     { key: 'system.users', name: '用户', href: 'users.html', ready: true },
                     { key: 'system.roles', name: '角色', href: 'roles.html', ready: true }
                 ]
@@ -155,6 +161,10 @@ const SB_KEY = 'shuttle.sidebar.collapsed';
 // depth 0=一级（目录项/一级叶子，带图标）；1=二级（缩进 34px）；>=2=三级（缩进 48px）。
 // 父项自带 href 时点击跳自身（如「线路」），否则跳第一个 ready 子项。
 function renderItem(it, activeKey, depth) {
+    // 权限过滤：菜单项声明了 perm 且当前用户无权访问时，整项（含子项）不渲染。
+    if (it.perm && !can(it.perm.resource, it.perm.action)) {
+        return '';
+    }
     const hasChildren = it.children && it.children.length;
     const isActive = activeKey === it.key;
     const containsActive = activeKey === it.key || activeKey.startsWith(it.key + '.');
@@ -224,8 +234,11 @@ function buildSidebar(mount, activeKey) {
         '<nav class="sb-nav">';
 
     MENU.forEach(sec => {
-        html += '<div class="sb-section">' + sec.group + '</div>';
-        sec.items.forEach(it => { html += renderItem(it, activeKey, 0); });
+        let itemsHtml = '';
+        sec.items.forEach(it => { itemsHtml += renderItem(it, activeKey, 0); });
+        // 整组菜单项均无权限时，连分组标题一起隐藏，避免留下空分组
+        if (!itemsHtml.trim()) return;
+        html += '<div class="sb-section">' + sec.group + '</div>' + itemsHtml;
     });
 
     html += '</nav>' +
@@ -335,10 +348,28 @@ function _e(s) {
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-// 初始化外卖壳（DOM ready 后调用一次）
-function initShell() {
+// 递归收集菜单项声明的权限（perm），供一次性批量查询
+function collectMenuPerms(items, out) {
+    items.forEach(it => {
+        if (it.perm) out.push(it.perm);
+        if (it.children && it.children.length) collectMenuPerms(it.children, out);
+    });
+}
+
+// 初始化应用外壳（DOM ready 后调用一次）。
+// 先加载当前用户权限再渲染侧边栏，保证无权限的菜单项在首帧即被过滤（不闪现）。
+async function initShell() {
+    const checks = [];
+    MENU.forEach(sec => collectMenuPerms(sec.items, checks));
+    await loadPermissions(checks);
+
     const sb = document.getElementById('sidebar');
     if (sb) buildSidebar(sb, currentNavKey());
     buildCrumbs();
     bindLogout();
+
+    // 隐藏页面内声明了 data-perm 但无权限的按钮（按声明预载权限后隐藏）
+    await applyPermUI();
+    // 通知页面：权限已就绪（供需要重渲染按钮的页面监听）
+    window.dispatchEvent(new Event('perm:ready'));
 }

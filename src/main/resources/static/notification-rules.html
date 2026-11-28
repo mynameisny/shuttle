@@ -190,7 +190,7 @@
                     <h1 class="page-title">通知中心</h1>
                 </div>
                 <div class="page-actions">
-                    <button class="btn btn-primary" id="btnAdd">
+                    <button class="btn btn-primary" id="btnAdd" data-perm="POST /api/notification-rules">
                         <svg class="ico" viewBox="0 0 20 20"><path d="M10 4.2v11.6M4.2 10h11.6"/></svg>
                         <span id="btnAddText">新增规则</span>
                     </button>
@@ -428,6 +428,8 @@
                 ]);
                 details[r.id] = { channels: ch || [], recipients: rc || [] };
             }));
+            await loadWritePerms('/api/notification-rules');
+            await loadWritePerms('/api/notification-templates');
             render();
         } catch (err) { toast('加载失败：' + err.message, true); }
     }
@@ -499,12 +501,13 @@
                 '<td><div class="chan-tags">' + chanTags + '</div></td>' +
                 '<td class="muted" style="font-size:12px">' + recips + '</td>' +
                 '<td style="font-size:12px">' + summarizeCondition(r.conditionExpression, r.eventType) + '</td>' +
-                '<td><label class="switch">' +
-                '<input type="checkbox" data-toggle="' + r.id + '"' + (r.enabled ? ' checked' : '') + '>' +
-                '<span class="slider"></span></label></td>' +
+                '<td>' +
+                (can('/api/notification-rules', 'PUT')
+                    ? '<label class="switch"><input type="checkbox" data-toggle="' + r.id + '"' + (r.enabled ? ' checked' : '') + '><span class="slider"></span></label>'
+                    : '<span class="pill no-dot ' + (r.enabled ? 'pill-ok' : 'pill-neutral') + '">' + (r.enabled ? '启用' : '停用') + '</span>') + '</td>' +
                 '<td class="col-actions">' +
-                '<button class="btn btn-sm" data-edit="' + r.id + '">编辑</button> ' +
-                '<button class="btn btn-sm btn-danger" data-del="' + r.id + '">删除</button></td>' +
+                (can('/api/notification-rules', 'PUT') ? '<button class="btn btn-sm" data-edit="' + r.id + '">编辑</button> ' : '') +
+                (can('/api/notification-rules', 'DELETE') ? '<button class="btn btn-sm btn-danger" data-del="' + r.id + '">删除</button>' : '') + '</td>' +
                 '</tr>';
         }).join('');
 
@@ -668,8 +671,8 @@
                 '<td class="muted" style="font-size:12px">' + esc(body.length > 44 ? body.slice(0, 44) + '…' : body) + '</td>' +
                 '<td><span class="chan-tags"><span class="ct">' + esc(chan) + '</span></span></td>' +
                 '<td class="col-actions">' +
-                '<button class="btn btn-sm" data-tpledit="' + t.id + '">编辑</button> ' +
-                '<button class="btn btn-sm btn-danger" data-tpldel="' + t.id + '">删除</button></td>' +
+                (can('/api/notification-templates', 'PUT') ? '<button class="btn btn-sm" data-tpledit="' + t.id + '">编辑</button> ' : '') +
+                (can('/api/notification-templates', 'DELETE') ? '<button class="btn btn-sm btn-danger" data-tpldel="' + t.id + '">删除</button>' : '') + '</td>' +
                 '</tr>';
         }).join('');
         tbody.querySelectorAll('[data-tpledit]').forEach(b => b.addEventListener('click', () => openTplModal(parseInt(b.dataset.tpledit))));

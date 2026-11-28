@@ -15,6 +15,10 @@ import java.util.Objects;
  * <p>jCasbin 在 {@code Enforcer.addPolicy / addGroupingPolicy / removePolicy} 时会回调
  * 本适配器的 {@code addPolicy / removePolicy}，因此策略的增删会同时写库、无需业务侧手动同步。
  * {@code savePolicy} 采用增量管理故不做全量反向持久化。
+ *
+ * <p>模型引入 {@code eft}（allow/deny）后，{@code p} 策略为 4 字段（sub, obj, act, eft），
+ * 其中 eft 落在 {@code v3}。历史 3 字段策略在读取时补 {@code allow}（见 {@link #buildLine}），
+ * 由 {@code IamDataInitializer} 在启动时回写库、保持库表与内存一致。
  */
 public class JpaPolicyAdapter implements Adapter
 {
@@ -76,12 +80,22 @@ public class JpaPolicyAdapter implements Adapter
     /** 将策略行拼接为 jCasbin 的 "ptype, v0, v1, ..." 文本（跳过空值）。 */
     private String buildLine(IamPolicy policy)
     {
+        String[] values = valuesOf(policy);
         StringBuilder sb = new StringBuilder(policy.getPtype());
-        for (String value : valuesOf(policy))
+        for (int i = 0; i < values.length; i++)
         {
+            String value = values[i];
             if (value == null)
             {
-                break;
+                // p 策略的第 4 个字段（v3）为 eft，历史数据缺失时视为 allow（默认放行）。
+                if ("p".equals(policy.getPtype()) && i == 3)
+                {
+                    value = "allow";
+                }
+                else
+                {
+                    break;
+                }
             }
             sb.append(", ").append(value);
         }

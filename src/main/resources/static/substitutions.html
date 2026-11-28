@@ -97,6 +97,7 @@
             subs.sort((a, b) =>
                 (b.substituteDate || '').localeCompare(a.substituteDate || '') ||
                 (a.routeId || '').localeCompare(b.routeId || ''));
+            await loadWritePerms('/api/assignments');
             render();
         } catch (err) { toast('加载失败：' + err.message, true); }
     }
@@ -126,7 +127,7 @@
                     (dir ? '<span class="muted"> · ' + dir + '</span>' : '') + '</td>' +
                 '<td>' + reasonChip(s.reason) + '</td>' +
                 '<td class="col-actions">' +
-                '<button class="btn btn-sm btn-danger" data-del="' + s.id + '">删除</button></td>' +
+                (can('/api/assignments', 'DELETE') ? '<button class="btn btn-sm btn-danger" data-del="' + s.id + '">删除</button>' : '') + '</td>' +
                 '</tr>';
         }).join('');
         tbody.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => remove(parseInt(b.dataset.del))));

@@ -31,7 +31,7 @@
                     <h1 class="page-title">角色管理</h1>
                 </div>
                 <div class="page-actions">
-                    <button class="btn btn-primary" id="btnAdd">
+                    <button class="btn btn-primary" id="btnAdd" data-perm="POST /api/iam/roles">
                         <svg class="ico" viewBox="0 0 20 20"><path d="M10 4.2v11.6M4.2 10h11.6"/></svg>
                         新增角色
                     </button>
@@ -96,10 +96,16 @@
                 <div class="field" style="margin-bottom:0; max-width:150px">
                     <input type="text" class="input" id="fPermAct" placeholder="动作，如 GET" value=".*">
                 </div>
+                <div class="field" style="margin-bottom:0; max-width:110px">
+                    <select class="select" id="fPermEft">
+                        <option value="allow">允许</option>
+                        <option value="deny">拒绝</option>
+                    </select>
+                </div>
             </div>
             <div class="perm-hint">
-                资源/动作均为正则。示例：资源 <code class="mono">/api/vehicles.*</code> + 动作 <code class="mono">.*</code> 表示可对车辆接口执行任意操作；
-                资源 <code class="mono">/api/routes.*</code> + 动作 <code class="mono">GET</code> 表示只读线路。留空表示全部。
+                资源/动作均为正则。示例：资源 <code class="mono">/api/vehicles.*</code> + 动作 <code class="mono">.*</code> + 允许 表示可对车辆接口执行任意操作；
+                效果选「拒绝」则显式禁止该规则（deny 优先于 allow）。留空表示全部。
             </div>
         </div>
 
@@ -110,7 +116,7 @@
         <div class="card" style="box-shadow:none; border:1px solid var(--c-border); margin-top:10px">
             <div class="table-wrap">
                 <table class="tbl">
-                    <thead><tr><th>资源</th><th>动作</th><th class="col-actions">操作</th></tr></thead>
+                    <thead><tr><th>资源</th><th>动作</th><th>效果</th><th class="col-actions">操作</th></tr></thead>
                     <tbody id="permTbody"></tbody>
                 </table>
             </div>
@@ -136,6 +142,7 @@
     async function load() {
         try {
             roles = await api('/api/iam/roles') || [];
+            await loadWritePerms('/api/iam/roles');
             render();
         } catch (err) { toast('加载失败：' + err.message, true); }
     }
@@ -154,13 +161,13 @@
             '<td>' + esc(r.name || '—') + '</td>' +
             '<td>' + (r.description ? esc(r.description) : '<span class="muted">—</span>') + '</td>' +
             '<td class="col-actions">' +
-            '<button class="btn btn-sm" data-perm="' + esc(r.code) + '">权限</button> ' +
-            '<button class="btn btn-sm" data-edit="' + r.id + '">编辑</button> ' +
-            '<button class="btn btn-sm btn-danger" data-del="' + r.id + '">删除</button></td>' +
+            (can('/api/iam/roles', 'POST') ? '<button class="btn btn-sm" data-role="' + esc(r.code) + '">权限</button> ' : '') +
+            (can('/api/iam/roles', 'PUT') ? '<button class="btn btn-sm" data-edit="' + r.id + '">编辑</button> ' : '') +
+            (can('/api/iam/roles', 'DELETE') ? '<button class="btn btn-sm btn-danger" data-del="' + r.id + '">删除</button>' : '') + '</td>' +
             '</tr>'
         ).join('');
         tbody.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openModal(parseInt(b.dataset.edit))));
-        tbody.querySelectorAll('[data-perm]').forEach(b => b.addEventListener('click', () => openPerms(b.dataset.perm)));
+        tbody.querySelectorAll('[data-role]').forEach(b => b.addEventListener('click', () => openPerms(b.dataset.role)));
         tbody.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => remove(parseInt(b.dataset.del))));
     }
 
@@ -223,10 +230,16 @@
         } catch (err) { toast('加载权限失败：' + err.message, true); }
     }
 
+    function eftPill(eft) {
+        return (eft || 'allow') === 'deny'
+            ? '<span class="pill pill-danger no-dot">拒绝</span>'
+            : '<span class="pill pill-ok no-dot">允许</span>';
+    }
+
     function renderPerms() {
         const tbody = $('permTbody');
         if (!perms.length) {
-            tbody.innerHTML = '<tr><td colspan="3"><div class="empty-state" style="padding:24px">' +
+            tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state" style="padding:24px">' +
                 '<div class="em-title">暂无授权规则</div>' +
                 '<div class="em-desc">添加规则后该角色才能访问对应资源</div></div></td></tr>';
             return;
@@ -235,23 +248,25 @@
             '<tr>' +
             '<td class="perm-res">' + esc(p[1] || '') + '</td>' +
             '<td class="perm-act"><span class="pill pill-neutral no-dot">' + esc(p[2] || '') + '</span></td>' +
+            '<td class="perm-act">' + eftPill(p[3]) + '</td>' +
             '<td class="col-actions">' +
-            '<button class="perm-del" data-res="' + esc(p[1] || '') + '" data-act="' + esc(p[2] || '') + '" title="撤销">' +
+            '<button class="perm-del" data-res="' + esc(p[1] || '') + '" data-act="' + esc(p[2] || '') + '" data-eft="' + esc(p[3] || 'allow') + '" title="撤销">' +
             '<svg class="ico" viewBox="0 0 20 20"><path d="M4 6.4h12M8 6.4V4.2h4v2.2M5.6 6.4l.7 10a1 1 0 0 0 1 .9h5.4a1 1 0 0 0 1-.9l.7-10"/></svg>' +
             '</button></td>' +
             '</tr>'
         ).join('');
-        tbody.querySelectorAll('.perm-del').forEach(b => b.addEventListener('click', () => revokePerm(b.dataset.res, b.dataset.act)));
+        tbody.querySelectorAll('.perm-del').forEach(b => b.addEventListener('click', () => revokePerm(b.dataset.res, b.dataset.act, b.dataset.eft)));
     }
 
     async function grantPerm() {
         const resource = $('fPermRes').value.trim();
         const action = $('fPermAct').value.trim() || '.*';
+        const eft = $('fPermEft').value;
         if (!resource) { toast('请填写资源（正则）', true); return; }
         try {
             await api('/api/iam/roles/' + encodeURIComponent(permCode) + '/permissions', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ resource, action })
+                body: JSON.stringify({ resource, action, eft })
             });
             toast('已授权');
             $('fPermRes').value = '';
@@ -259,11 +274,11 @@
         } catch (err) { toast('授权失败：' + err.message, true); }
     }
 
-    async function revokePerm(resource, action) {
+    async function revokePerm(resource, action, eft) {
         try {
             await api('/api/iam/roles/' + encodeURIComponent(permCode) + '/permissions', {
                 method: 'DELETE', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ resource, action })
+                body: JSON.stringify({ resource, action, eft: eft || 'allow' })
             });
             toast('已撤销');
             await loadPerms();

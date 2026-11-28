@@ -64,7 +64,7 @@
                         <svg class="ico" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.4"/><path d="M13 13l3.4 3.4"/></svg>
                         <input type="text" class="search" id="searchInput" placeholder="搜索线路 / 车辆 / 司机 / 车长…" style="width:240px">
                     </label>
-                    <button class="btn btn-primary" id="btnAdd">
+                    <button class="btn btn-primary" id="btnAdd" data-perm="POST /api/assignments">
                         <svg class="ico" viewBox="0 0 20 20"><path d="M10 4.2v11.6M4.2 10h11.6"/></svg>
                         新增安排
                     </button>
@@ -190,6 +190,7 @@
             drivers = d || [];
             captains = c || [];
             routes = r || [];
+            await loadWritePerms('/api/assignments');
             render();
         } catch (err) { toast('加载失败：' + err.message, true); }
     }
@@ -215,9 +216,9 @@
             '<td>' + (a.driverId ? '<a class="plain-link" href="drivers.html?pk=' + a.driverId + '">' + esc(a.driverName) + '</a>' : '<span class="muted">—</span>') + '</td>' +
             '<td>' + (a.captainId ? '<a class="plain-link" href="captains.html?pk=' + a.captainId + '">' + esc(a.captainName) + '</a>' : '<span class="muted">—</span>') + '</td>' +
             '<td class="col-actions">' +
-            '<button class="btn btn-sm" data-edit="' + a.id + '">编辑</button> ' +
-            '<button class="btn btn-sm" data-sub="' + a.id + '">代班</button> ' +
-            '<button class="btn btn-sm btn-danger" data-del="' + a.id + '">删除</button></td>' +
+            (can('/api/assignments', 'PUT') ? '<button class="btn btn-sm" data-edit="' + a.id + '">编辑</button> ' : '') +
+            (can('/api/assignments', 'POST') ? '<button class="btn btn-sm" data-sub="' + a.id + '">代班</button> ' : '') +
+            (can('/api/assignments', 'DELETE') ? '<button class="btn btn-sm btn-danger" data-del="' + a.id + '">删除</button>' : '') + '</td>' +
             '</tr>'
         ).join('');
         tbody.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openEdit(parseInt(b.dataset.edit))));

@@ -169,7 +169,7 @@
                 <select id="routeSelect" class="sr-only" aria-hidden="true"><option value="">加载中…</option></select>
             </div>
             <div class="field">
-                <label>班次 <button id="btnNewTrip" class="mini-inline" disabled title="为当前线路新建一个班次">＋ 新建</button></label>
+                <label>班次 <button id="btnNewTrip" class="mini-inline" disabled data-perm="POST /api/trips" title="为当前线路新建一个班次">＋ 新建</button></label>
                 <select id="tripSelect" disabled><option value="">请先选择线路</option></select>
                 <div id="tripEmpty" style="display:none;font-size:11px;color:#9aa0a6;margin-top:4px;line-height:1.6">
                     该线路还没有班次。点上方「＋ 新建」建一个空班次，再到「站点维护」页给它加停站。
@@ -186,8 +186,8 @@
 
             <div class="btn-row">
                 <button id="btnUndo" disabled>撤销上一步</button>
-                <button id="btnClear" disabled>清空</button>
-                <button id="btnSave" class="primary" disabled>保存形状</button>
+                <button id="btnClear" disabled data-perm="DELETE /api/trips">清空</button>
+                <button id="btnSave" class="primary" disabled data-perm="PUT /api/trips">保存形状</button>
             </div>
 
             <div class="mode-row">

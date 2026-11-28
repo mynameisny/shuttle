@@ -83,6 +83,24 @@ public class UserService
         return enforcer.getRolesForUser(get(id).getUsername());
     }
 
+    /** 用户级直接授权策略行（p 策略，每行 [sub, obj, act, eft]），不含角色继承。 */
+    public List<List<String>> permissionsOf(Long id)
+    {
+        return enforcer.getPermissionsForUser(get(id).getUsername());
+    }
+
+    @Transactional
+    public void grantPermission(Long id, String resource, String action, String eft)
+    {
+        enforcer.addPermissionForUser(get(id).getUsername(), resource, action, eft);
+    }
+
+    @Transactional
+    public void revokePermission(Long id, String resource, String action, String eft)
+    {
+        enforcer.deletePermissionForUser(get(id).getUsername(), resource, action, eft);
+    }
+
     @Transactional
     public void assignRoles(Long id, AssignRolesRequest request)
     {

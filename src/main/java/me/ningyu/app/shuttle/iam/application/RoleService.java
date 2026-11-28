@@ -57,22 +57,22 @@ public class RoleService
         roleRepository.delete(role);
     }
 
-    /** 角色的权限策略行（p 策略）。 */
+    /** 角色的权限策略行（p 策略，每行 [sub, obj, act, eft]）。 */
     public List<List<String>> permissionsOf(String code)
     {
         return enforcer.getPermissionsForUser(code);
     }
 
     @Transactional
-    public void grant(String code, String resource, String action)
+    public void grant(String code, String resource, String action, String eft)
     {
-        enforcer.addPermissionForUser(code, resource, action);
+        enforcer.addPermissionForUser(code, resource, action, eft);
     }
 
     @Transactional
-    public void revoke(String code, String resource, String action)
+    public void revoke(String code, String resource, String action, String eft)
     {
-        enforcer.deletePermissionForUser(code, resource, action);
+        enforcer.deletePermissionForUser(code, resource, action, eft);
     }
 
     private IamRole get(Long id)

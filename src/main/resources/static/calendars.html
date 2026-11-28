@@ -67,7 +67,7 @@
                         <svg class="ico" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.4"/><path d="M13 13l3.4 3.4"/></svg>
                         <input type="text" class="search" id="searchInput" placeholder="搜索运营日历…" style="width:220px">
                     </label>
-                    <button class="btn btn-primary" id="btnAdd">
+                    <button class="btn btn-primary" id="btnAdd" data-perm="POST /api/calendars">
                         <svg class="ico" viewBox="0 0 20 20"><path d="M10 4.2v11.6M4.2 10h11.6"/></svg>
                         新增日历
                     </button>
@@ -185,6 +185,7 @@
     async function load() {
         try {
             calendars = await api(API.calendars) || [];
+            await loadWritePerms('/api/calendars');
             render();
         } catch (err) { toast('加载失败：' + err.message, true); }
     }
@@ -216,9 +217,9 @@
             '<td class="mono">' + esc(c.startDate || '—') + '</td>' +
             '<td class="mono">' + esc(c.endDate || '—') + '</td>' +
             '<td class="col-actions">' +
-            '<button class="btn btn-sm" data-dates="' + c.id + '">例外</button> ' +
-            '<button class="btn btn-sm" data-edit="' + c.id + '">编辑</button> ' +
-            '<button class="btn btn-sm btn-danger" data-del="' + c.id + '">删除</button></td>' +
+            (can('/api/calendars', 'POST') ? '<button class="btn btn-sm" data-dates="' + c.id + '">例外</button> ' : '') +
+            (can('/api/calendars', 'PUT') ? '<button class="btn btn-sm" data-edit="' + c.id + '">编辑</button> ' : '') +
+            (can('/api/calendars', 'DELETE') ? '<button class="btn btn-sm btn-danger" data-del="' + c.id + '">删除</button>' : '') + '</td>' +
             '</tr>'
         ).join('');
         tbody.querySelectorAll('[data-dates]').forEach(b => b.addEventListener('click', () => openDateModal(parseInt(b.dataset.dates))));

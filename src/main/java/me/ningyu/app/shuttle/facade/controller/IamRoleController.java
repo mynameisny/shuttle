@@ -69,7 +69,7 @@ public class IamRoleController
     @Operation(summary = "授予权限")
     public ResponseEntity<Void> grant(@PathVariable String code, @Valid @RequestBody GrantPermissionRequest request)
     {
-        roleService.grant(code, request.resource(), request.action());
+        roleService.grant(code, request.resource(), request.action(), request.eftOrDefault());
         return ResponseEntity.noContent().build();
     }
 
@@ -77,7 +77,7 @@ public class IamRoleController
     @Operation(summary = "撤销权限")
     public ResponseEntity<Void> revoke(@PathVariable String code, @Valid @RequestBody GrantPermissionRequest request)
     {
-        roleService.revoke(code, request.resource(), request.action());
+        roleService.revoke(code, request.resource(), request.action(), request.eftOrDefault());
         return ResponseEntity.noContent().build();
     }
 }

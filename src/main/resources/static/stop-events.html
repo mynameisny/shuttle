@@ -57,7 +57,7 @@
                     <select class="select" id="fTrip" style="width:230px">
                         <option value="">全部班次</option>
                     </select>
-                    <button class="btn btn-primary" id="btnReport">
+                    <button class="btn btn-primary" id="btnReport" data-perm="POST /api/stop-events">
                         <svg class="ico" viewBox="0 0 20 20"><path d="M10 4.2v11.6M4.2 10h11.6"/></svg>
                         上报到发
                     </button>
@@ -205,6 +205,7 @@
         const url = '/api/stop-events' + (params.length ? '?' + params.join('&') : '');
         try {
             events = await api(url) || [];
+            await loadWritePerms('/api/stop-events');
             render();
         } catch (err) { toast('加载失败：' + err.message, true); }
     }
@@ -237,7 +238,7 @@
                 '<td>' + (e.driverName ? esc(e.driverName) : '<span class="muted">—</span>') + '</td>' +
                 '<td>' + src + '</td>' +
                 '<td class="col-actions">' +
-                '<button class="btn btn-sm btn-danger" data-del="' + e.id + '">删除</button></td>' +
+                (can('/api/stop-events', 'DELETE') ? '<button class="btn btn-sm btn-danger" data-del="' + e.id + '">删除</button>' : '') + '</td>' +
                 '</tr>';
         }).join('');
         tbody.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => remove(parseInt(b.dataset.del))));

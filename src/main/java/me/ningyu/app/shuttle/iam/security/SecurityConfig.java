@@ -44,6 +44,9 @@ public class SecurityConfig
                         .requestMatchers("/api/auth/login", "/login.html",
                                 "/css/**", "/js/**", "/vendor/**", "/uploads/**",
                                 "/favicon.ico", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        // 权限判定接口：任何已登录用户都可查询自己的授权结果（用于前端显隐菜单/按钮），
+                        // 仅要求登录、不再叠加 ABAC，否则 VIEWER（只读）无法 POST 查询自身权限
+                        .requestMatchers("/api/auth/check").authenticated()
                         // 乘客端公开只读接口（线路地图 / 班车时刻 / 运营分析）
                         .requestMatchers(HttpMethod.GET,
                                 "/api/app-config",
@@ -60,6 +63,19 @@ public class SecurityConfig
                         // 静态页面暂放行（前端逐步接入认证）
                         .anyRequest().permitAll()
                 )
+                // 区分「未认证」与「无权限」：401 = 登录失效（前端清凭据跳登录页），
+                // 403 = 已登录但无权限（前端保留登录态、仅提示）。
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(401);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"message\":\"未登录或登录已失效\"}");
+                        })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            response.setStatus(403);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"message\":\"无权限执行该操作\"}");
+                        }))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

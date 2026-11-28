@@ -45,14 +45,15 @@ function gotoLogin() {
 }
 
 // REST 封装：非 2xx 抛错（优先取 body.message）；204/空响应体返回 null（如 DELETE 形状）。
-// 自动携带 Authorization: Bearer <token>；401/403 视为登录失效，清凭据并跳登录页。
+// 自动携带 Authorization: Bearer <token>。
+// 401 = 登录失效 → 清凭据并跳登录页；403 = 已登录但无权限 → 保留登录态、仅抛错提示。
 async function api(url, options) {
     options = options || {};
     const headers = Object.assign({}, options.headers || {});
     const token = getToken();
     if (token) headers['Authorization'] = 'Bearer ' + token;
     const resp = await fetch(url, Object.assign({}, options, { headers }));
-    if (resp.status === 401 || resp.status === 403) {
+    if (resp.status === 401) {
         clearAuth();
         gotoLogin();
         throw new Error('登录已失效，请重新登录');
@@ -65,6 +66,65 @@ async function api(url, options) {
     if (resp.status === 204) return null;
     const text = await resp.text();
     return text ? JSON.parse(text) : null;
+}
+
+// ==========================================================================
+// 权限判定：批量向后端查询当前用户对「资源 + 动作」的授权结果并缓存。
+// 服务端 ABAC（jCasbin）是唯一权威，前端只据此做菜单过滤 / 按钮显隐。
+// 约定：凡依赖权限的渲染（菜单过滤、操作列按钮、data-perm 按钮），
+// 必须先 await loadPermissions / loadWritePerms / applyPermUI 把所需权限载入缓存，
+// 否则 can() 对未知项按「放行」处理（后端仍有 403 兜底）。
+// ==========================================================================
+const _permCache = new Map();          // "resource\u0000action" -> boolean
+
+// 批量查询授权结果（去重）。失败时降级为「全部放行」，绝不阻塞业务页面渲染，
+// 真正越权操作仍由后端 403 兜底。
+async function loadPermissions(checks) {
+    checks = checks || [];
+    const uniq = [];
+    const seen = new Set();
+    checks.forEach(c => {
+        const k = c.resource + '\u0000' + c.action;
+        if (!seen.has(k)) { seen.add(k); uniq.push({ resource: c.resource, action: c.action }); }
+    });
+    if (!uniq.length) return;
+    try {
+        const resp = await api('/api/auth/check', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ checks: uniq })
+        });
+        (resp.results || []).forEach(r => _permCache.set(r.resource + '\u0000' + r.action, !!r.allowed));
+    } catch (e) {
+        // 忽略：查询失败按「可见」处理，后端仍有兜底
+    }
+}
+
+// 便捷：预载某资源的写权限（POST/PUT/DELETE），供列表页在渲染操作列前调用。
+async function loadWritePerms(resource) {
+    await loadPermissions(['POST', 'PUT', 'DELETE'].map(a => ({ resource, action: a })));
+}
+
+// 同步判定当前用户是否可对资源执行动作。未知（未预载）→ 放行（后端仍有兜底）。
+function can(resource, action) {
+    return _permCache.get(resource + '\u0000' + action) !== false;
+}
+
+// 扫描 [data-perm]（值格式 "METHOD /path"，如 "POST /api/vehicles"）：
+// 先按声明预载权限，再隐藏无权限的元素。
+async function applyPermUI(root) {
+    root = root || document;
+    const els = [...root.querySelectorAll('[data-perm]')];
+    const checks = [];
+    els.forEach(el => {
+        const p = (el.getAttribute('data-perm') || '').trim().split(/\s+/);
+        if (p.length >= 2) checks.push({ resource: p[1], action: p[0] });
+    });
+    await loadPermissions(checks);
+    els.forEach(el => {
+        const p = (el.getAttribute('data-perm') || '').trim().split(/\s+/);
+        if (p.length >= 2 && !can(p[1], p[0])) el.style.display = 'none';
+    });
 }
 
 // 顶部浮动提示
