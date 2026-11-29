@@ -132,6 +132,8 @@ const ICONS = {
     x: '<path d="M5.2 5.2l9.6 9.6M14.8 5.2l-9.6 9.6"/>',
     chevronLeft: '<path d="M12.2 4.6 6.8 10l5.4 5.4"/>',
     chevronRight: '<path d="M7.8 4.6 13.2 10l-5.4 5.4"/>',
+    chevronDown: '<path d="M4.6 7.8 10 13.2l5.4-5.4"/>',
+    logout: '<path d="M9 3.5H5.5A1.5 1.5 0 0 0 4 5v10a1.5 1.5 0 0 0 1.5 1.5H9"/><path d="M8.5 10H16M13 6.8 16.2 10 13 13.2"/>',
     edit: '<path d="M12.6 3.4l4 4L7.4 16.6H3.4v-4z"/>',
     trash: '<path d="M4 6.4h12M8 6.4V4.2h4v2.2M5.6 6.4l.7 10a1 1 0 0 0 1 .9h5.4a1 1 0 0 0 1-.9l.7-10"/>',
     alert: '<path d="M10 3.2 17.4 16H2.6z"/><path d="M10 8v3.4M10 13.6v.6"/>',
@@ -202,24 +204,211 @@ function buildUserBar() {
     const user = (typeof getAuthUser === 'function') ? getAuthUser() : null;
     if (!user || !user.username) return '';
     const initial = (user.displayName || user.username || '?').charAt(0).toUpperCase();
-    const roles = (user.roles || []).slice(0, 2).join(' · ');
-    return '<div class="sb-user">' +
-        '<span class="sb-user-avatar">' + _e(initial) + '</span>' +
-        '<span class="sb-user-meta">' +
-        '<span class="sb-user-name">' + _e(user.displayName || user.username) + '</span>' +
-        (roles ? '<span class="sb-user-roles">' + _e(roles) + '</span>' : '') +
-        '</span>' +
-        '<button class="sb-user-out" id="btnLogout" type="button" title="退出登录">' + iconSvg('x') + '</button>' +
+    const name = user.displayName || user.username;
+    const roles = user.roles || [];
+    return '<div class="tb-user" id="tbUser">' +
+        '<button class="tb-user-trigger" id="tbUserTrigger" type="button" title="个人中心" aria-haspopup="true" aria-expanded="false">' +
+        '<span class="tb-user-avatar">' + _e(initial) + '</span>' +
+        '</button>' +
+        '<div class="tb-menu" id="tbMenu" hidden>' +
+        '<div class="tb-menu-head" id="btnProfile" role="button" tabindex="0" title="编辑个人信息">' +
+        '<span class="tb-user-avatar tb-avatar-lg">' + _e(initial) + '</span>' +
+        '<div class="tb-menu-id">' +
+        '<div class="tb-menu-name">' + _e(name) + '</div>' +
+        '<div class="tb-menu-username">@' + _e(user.username) + '</div>' +
+        (roles.length ? '<div class="tb-menu-roles">角色：' + _e(roles.join(' · ')) + '</div>' : '') +
+        '</div>' +
+        '</div>' +
+        '<button class="tb-menu-logout" id="btnLogout" type="button">' + iconSvg('logout') + '<span>退出登录</span></button>' +
+        '</div>' +
         '</div>';
 }
 
-function bindLogout() {
-    const btn = document.getElementById('btnLogout');
-    if (!btn) return;
-    btn.addEventListener('click', () => {
-        if (typeof clearAuth === 'function') clearAuth();
-        location.href = '/login.html';
+// 顶栏：动态插入到 .main-area 顶部，右侧承载个人中心（用户下拉菜单）。
+function buildTopbar() {
+    const main = document.querySelector('.main-area');
+    if (!main) return;
+    let tb = main.querySelector('.topbar');
+    if (!tb) {
+        tb = document.createElement('header');
+        tb.className = 'topbar';
+        main.insertBefore(tb, main.firstChild);
+    }
+    tb.innerHTML = buildUserBar();
+    bindUserMenu(tb);
+}
+
+function bindUserMenu(tb) {
+    const wrap = tb.querySelector('.tb-user');
+    const trigger = tb.querySelector('#tbUserTrigger');
+    const menu = tb.querySelector('#tbMenu');
+    const logout = tb.querySelector('#btnLogout');
+    const profile = tb.querySelector('#btnProfile');
+    if (!wrap || !trigger || !menu) return;
+
+    const close = () => {
+        menu.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+        wrap.classList.remove('open');
+    };
+    const toggle = () => {
+        const willOpen = menu.hidden;
+        menu.hidden = !menu.hidden;
+        trigger.setAttribute('aria-expanded', String(willOpen));
+        wrap.classList.toggle('open', willOpen);
+    };
+
+    trigger.addEventListener('click', e => { e.stopPropagation(); toggle(); });
+
+    // 点击菜单外任意处关闭
+    document.addEventListener('click', e => {
+        if (!tb.contains(e.target)) close();
     });
+    // Esc 关闭
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+
+    if (profile) {
+        const open = () => { close(); openProfileModal(); };
+        profile.addEventListener('click', open);
+        // 键盘可访问：Enter / 空格 触发（tb-menu-head 是 role=button 的 div）
+        profile.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+        });
+    }
+
+    if (logout) {
+        logout.addEventListener('click', () => {
+            if (typeof clearAuth === 'function') clearAuth();
+            location.href = '/login.html';
+        });
+    }
+}
+
+// --------------------------------------------------------------------------
+// 个人中心：个人信息维护弹窗（点右上角头像 → 下拉菜单 → 个人信息）
+// --------------------------------------------------------------------------
+
+let _profileMask = null;
+
+// 动态创建个人信息弹窗（惰性创建一次，之后复用并填充最新值）
+function ensureProfileModal() {
+    if (_profileMask) return _profileMask;
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.id = 'profileMask';
+    mask.style.display = 'none';
+    mask.innerHTML =
+        '<div class="modal" style="width:480px" role="dialog" aria-modal="true" aria-labelledby="pfTitle">' +
+        '<h3 id="pfTitle">个人信息</h3>' +
+        '<div class="modal-desc">维护你的显示名与联系方式，或修改登录密码</div>' +
+        '<div class="field"><label>用户名</label><input class="input" id="pfUsername" readonly></div>' +
+        '<div class="field"><label>显示名</label><input class="input" id="pfDisplayName" maxlength="50" placeholder="用于界面展示的姓名"></div>' +
+        '<div class="field"><label>手机号</label><input class="input" id="pfPhone" maxlength="20" placeholder="选填"></div>' +
+        '<div class="field"><label>邮箱</label><input class="input" id="pfEmail" maxlength="100" placeholder="选填"></div>' +
+        '<div class="btn-row" style="border-top:none;margin-top:2px;padding-top:2px">' +
+        '<button class="btn" id="pfCancel" type="button">取消</button>' +
+        '<button class="btn btn-primary" id="pfSave" type="button">保存资料</button>' +
+        '</div>' +
+        '<div style="border-top:1px solid var(--c-border);margin:18px 0 14px"></div>' +
+        '<div style="font-size:13px;font-weight:620;margin-bottom:12px">修改密码</div>' +
+        '<div class="field"><label>原密码</label><input class="input" type="password" id="pfOldPwd" autocomplete="current-password"></div>' +
+        '<div class="field"><label>新密码 <span class="req">*</span></label><input class="input" type="password" id="pfNewPwd" autocomplete="new-password" placeholder="至少 6 位"></div>' +
+        '<div class="field"><label>确认新密码 <span class="req">*</span></label><input class="input" type="password" id="pfConfirmPwd" autocomplete="new-password"></div>' +
+        '<div class="btn-row" style="border-top:none;margin-top:2px;padding-top:2px">' +
+        '<button class="btn" id="pfChangePwd" type="button">修改密码</button>' +
+        '</div>' +
+        '</div>';
+    document.body.appendChild(mask);
+
+    const close = () => { mask.style.display = 'none'; };
+    mask.querySelector('#pfCancel').addEventListener('click', close);
+    mask.addEventListener('click', e => { if (e.target === mask) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && mask.style.display !== 'none') close(); });
+
+    // 保存资料
+    mask.querySelector('#pfSave').addEventListener('click', async () => {
+        const payload = {
+            displayName: mask.querySelector('#pfDisplayName').value.trim(),
+            phone: mask.querySelector('#pfPhone').value.trim(),
+            email: mask.querySelector('#pfEmail').value.trim()
+        };
+        try {
+            const profile = await api('/api/me', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            // 同步 localStorage 缓存的用户信息（displayName/roles 影响头像与菜单展示）
+            const cur = (typeof getAuthUser === 'function' ? getAuthUser() : null) || {};
+            setAuth(getToken(), Object.assign({}, cur, {
+                username: profile.username,
+                displayName: profile.displayName,
+                roles: profile.roles || cur.roles || [],
+                phone: profile.phone,
+                email: profile.email
+            }));
+            refreshUserBar();
+            close();
+            toast('资料已保存');
+        } catch (e) {
+            toast(e.message, true);
+        }
+    });
+
+    // 修改密码
+    mask.querySelector('#pfChangePwd').addEventListener('click', async () => {
+        const oldPwd = mask.querySelector('#pfOldPwd').value;
+        const newPwd = mask.querySelector('#pfNewPwd').value;
+        const confirmPwd = mask.querySelector('#pfConfirmPwd').value;
+        if (!oldPwd) { toast('请输入原密码', true); return; }
+        if (newPwd.length < 6) { toast('新密码至少 6 位', true); return; }
+        if (newPwd !== confirmPwd) { toast('两次输入的新密码不一致', true); return; }
+        try {
+            await api('/api/me/password', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ oldPassword: oldPwd, newPassword: newPwd })
+            });
+            mask.querySelector('#pfOldPwd').value = '';
+            mask.querySelector('#pfNewPwd').value = '';
+            mask.querySelector('#pfConfirmPwd').value = '';
+            toast('密码已修改');
+        } catch (e) {
+            toast(e.message, true);
+        }
+    });
+
+    return mask;
+}
+
+// 打开个人信息弹窗：拉取最新资料填充后展示
+async function openProfileModal() {
+    let profile;
+    try {
+        profile = await api('/api/me');
+    } catch (e) {
+        toast(e.message, true);
+        return;
+    }
+    const mask = ensureProfileModal();
+    mask.querySelector('#pfUsername').value = '@' + (profile.username || '');
+    mask.querySelector('#pfDisplayName').value = profile.displayName || '';
+    mask.querySelector('#pfPhone').value = profile.phone || '';
+    mask.querySelector('#pfEmail').value = profile.email || '';
+    mask.querySelector('#pfOldPwd').value = '';
+    mask.querySelector('#pfNewPwd').value = '';
+    mask.querySelector('#pfConfirmPwd').value = '';
+    mask.style.display = 'flex';
+}
+
+// 资料变更后重绘右上角用户条（头像首字母 / 菜单姓名）
+function refreshUserBar() {
+    const main = document.querySelector('.main-area');
+    if (!main) return;
+    const tb = main.querySelector('.topbar');
+    if (!tb) return;
+    tb.innerHTML = buildUserBar();
+    bindUserMenu(tb);
 }
 
 function buildSidebar(mount, activeKey) {
@@ -246,7 +435,6 @@ function buildSidebar(mount, activeKey) {
         '<button class="sb-toggle" id="sbCollapse" type="button" title="收起侧边栏" aria-label="收起/展开侧边栏">' +
         iconSvg('chevronLeft') + '<span class="txt">收起侧边栏</span></button>' +
         '</div>' +
-        buildUserBar() +
         '<div class="sb-foot">数据源 GTFS · 本地台账</div>';
 
     mount.innerHTML = html;
@@ -366,7 +554,7 @@ async function initShell() {
     const sb = document.getElementById('sidebar');
     if (sb) buildSidebar(sb, currentNavKey());
     buildCrumbs();
-    bindLogout();
+    buildTopbar();
 
     // 隐藏页面内声明了 data-perm 但无权限的按钮（按声明预载权限后隐藏）
     await applyPermUI();

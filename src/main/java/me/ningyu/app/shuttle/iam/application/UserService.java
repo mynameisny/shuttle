@@ -5,9 +5,12 @@ import me.ningyu.app.shuttle.iam.domain.AccountStatus;
 import me.ningyu.app.shuttle.iam.domain.IamUser;
 import me.ningyu.app.shuttle.iam.domain.IamUserRepository;
 import me.ningyu.app.shuttle.model.iam.AssignRolesRequest;
+import me.ningyu.app.shuttle.model.iam.ChangePasswordRequest;
 import me.ningyu.app.shuttle.model.iam.CreateUserRequest;
 import me.ningyu.app.shuttle.model.iam.GrantPermissionRequest;
+import me.ningyu.app.shuttle.model.iam.MeProfileResponse;
 import me.ningyu.app.shuttle.model.iam.ResetPasswordRequest;
+import me.ningyu.app.shuttle.model.iam.UpdateProfileRequest;
 import me.ningyu.app.shuttle.model.iam.UpdateUserRequest;
 import org.casbin.jcasbin.main.Enforcer;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -130,5 +133,54 @@ public class UserService
     {
         return userRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("用户不存在: id=" + id));
+    }
+
+    // ------------------------------------------------------------------
+    // 个人中心：当前登录用户查看 / 维护自己的资料与密码
+    // ------------------------------------------------------------------
+
+    public MeProfileResponse me(String username)
+    {
+        return toProfile(getByUsername(username));
+    }
+
+    @Transactional
+    public MeProfileResponse updateProfile(String username, UpdateProfileRequest request)
+    {
+        IamUser user = getByUsername(username);
+        user.setDisplayName(request.displayName());
+        user.setPhone(request.phone());
+        user.setEmail(request.email());
+        userRepository.save(user);
+        return toProfile(user);
+    }
+
+    @Transactional
+    public void changePassword(String username, ChangePasswordRequest request)
+    {
+        IamUser user = getByUsername(username);
+        if (!passwordEncoder.matches(request.oldPassword(), user.getPasswordHash()))
+        {
+            throw new IllegalArgumentException("原密码不正确");
+        }
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+    }
+
+    private IamUser getByUsername(String username)
+    {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new IllegalArgumentException("用户不存在: " + username));
+    }
+
+    private MeProfileResponse toProfile(IamUser user)
+    {
+        return new MeProfileResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getDisplayName(),
+                user.getPhone(),
+                user.getEmail(),
+                enforcer.getRolesForUser(user.getUsername()));
     }
 }

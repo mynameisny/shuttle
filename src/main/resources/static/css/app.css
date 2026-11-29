@@ -231,53 +231,6 @@ body {
     overflow: hidden;
 }
 
-/* 侧边栏底部当前登录用户条 */
-.sb-user {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 8px 10px;
-    border-top: 1px solid var(--c-border);
-}
-.sb-user-avatar {
-    width: 28px; height: 28px; border-radius: 50%;
-    flex-shrink: 0;
-    background: var(--c-primary-soft); color: var(--c-primary-ink);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 13px; font-weight: 650;
-}
-.sb-user-meta {
-    flex: 1; min-width: 0;
-    display: flex; flex-direction: column; gap: 1px;
-    overflow: hidden;
-}
-.sb-user-name {
-    font-size: 12.5px; font-weight: 600; color: var(--c-text);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.sb-user-roles {
-    font-size: 10.5px; color: var(--c-text-3);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.sb-user-out {
-    flex-shrink: 0;
-    width: 26px; height: 26px;
-    border: none; background: transparent; border-radius: 6px;
-    color: var(--c-text-3); cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    padding: 0;
-}
-.sb-user-out:hover { background: var(--c-danger-soft); color: var(--c-danger); }
-.sb-user-out .ico {
-    width: 14px; height: 14px; stroke: currentColor; fill: none;
-    stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
-}
-/* 折叠态只留头像（居中），隐藏文字与退出按钮 */
-html.sb-collapsed .sb-user { justify-content: center; padding: 8px 6px; }
-html.sb-collapsed .sb-user-meta,
-html.sb-collapsed .sb-user-out { display: none; }
-
 /* 折叠态只留图标。
    注意：.sb-toggle（恢复入口）不在隐藏列表里——折叠后必须仍可点击展开。
    .sb-sub（二级项）折叠态整体隐藏：二级项没有图标，隐藏文字后会残留
@@ -326,13 +279,105 @@ html.sb-collapsed .sb-toggle:hover {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    position: relative;             /* 供右上角悬浮头像定位 */
+}
+
+/* 右上角悬浮个人中心：无整条工具栏，仅头像入口 */
+.topbar {
+    position: absolute;
+    top: 19px;                     /* 与页头按钮(.btn center≈38.8)垂直居中对齐 */
+    right: 20px;
+    z-index: 200;
+}
+
+/* 个人中心：圆形头像入口 + 下拉菜单 */
+.tb-user {
+    position: relative;
+}
+.tb-user-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    border-radius: 50%;
+    cursor: pointer;
+}
+.tb-user-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--c-primary-soft); color: var(--c-primary-ink);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 650;
+    border: 2px solid var(--c-surface);
+    box-shadow: var(--shadow-2);
+    transition: box-shadow .15s ease, transform .15s ease;
+}
+.tb-user-trigger:hover .tb-user-avatar { box-shadow: var(--shadow-3); transform: translateY(-1px); }
+
+/* 下拉菜单 */
+.tb-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 240px;
+    background: var(--c-surface);
+    border: 1px solid var(--c-border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-3);
+    padding: 8px;
+    z-index: 3200;
+}
+.tb-menu[hidden] { display: none; }
+.tb-menu-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 12px;
+    border-bottom: 1px solid var(--c-border);
+    border-radius: 8px 8px 0 0;
+    cursor: pointer;                 /* 点击头像/名称区 → 编辑个人信息 */
+    transition: background .13s;
+}
+.tb-menu-head:hover,
+.tb-menu-head:focus-visible { background: var(--c-nav-active); outline: none; }
+.tb-avatar-lg { width: 38px; height: 38px; font-size: 15px; }
+.tb-menu-id { min-width: 0; }
+.tb-menu-name { font-size: 13.5px; font-weight: 640; color: var(--c-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-menu-username { font-size: 11px; color: var(--c-text-3); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 1px; }
+.tb-menu-roles { font-size: 11px; color: var(--c-text-2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-menu-logout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    height: 34px;
+    margin-top: 8px;
+    border: none;
+    background: transparent;
+    border-radius: var(--radius-sm);
+    color: var(--c-danger);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 550;
+    transition: background .13s;
+}
+.tb-menu-logout:hover { background: var(--c-danger-soft); }
+.tb-menu-logout .ico {
+    width: 14px; height: 14px; stroke: currentColor; fill: none;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
 
 /* 内容滚动容器 */
 .page {
     flex: 1;
     overflow: auto;
-    padding: 22px 28px 32px;
+    padding: 22px 28px 32px;      /* 恢复原值：头像绝对定位悬浮，不占整条顶部留白 */
 }
 .page::-webkit-scrollbar { width: 9px; height: 9px; }
 .page::-webkit-scrollbar-thumb { background: #d8dde4; border-radius: 5px; border: 2px solid var(--c-bg); }
@@ -380,7 +425,7 @@ html.sb-collapsed .sb-toggle:hover {
 }
 .page-desc { font-size: 12.5px; color: var(--c-text-3); margin-top: 4px; }
 
-.page-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.page-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-right: 52px; }  /* 右侧避让右上角悬浮头像(40px+12px) */
 
 /* ==========================================================================
    3. 卡片与指标卡
@@ -826,7 +871,7 @@ table.tbl .mono { font-variant-numeric: tabular-nums; }
     .sidebar .sb-toggle-wrap { padding: 8px 6px; }
     .sidebar .sb-brand { padding: 0 calc((var(--sidebar-w-collapsed) - 28px) / 2); }
     .sidebar .sb-item { padding: 9px 15.5px; }
-    .page { padding: 16px 14px 24px; }
+    .page { padding: 22px 14px 24px; }
 }
 
 /* 深链定位高亮（跳转后短暂闪烁定位行） */

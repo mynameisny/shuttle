@@ -47,6 +47,9 @@ public class SecurityConfig
                         // 权限判定接口：任何已登录用户都可查询自己的授权结果（用于前端显隐菜单/按钮），
                         // 仅要求登录、不再叠加 ABAC，否则 VIEWER（只读）无法 POST 查询自身权限
                         .requestMatchers("/api/auth/check").authenticated()
+                        // 个人中心：任何已登录用户都可查看/维护自己的资料与密码，仅要求登录、不叠加 ABAC
+                        // （/api/iam/** 的 ABAC 权限被 OPERATOR/VIEWER 排除，不能让非 ADMIN 无法改自己的资料）
+                        .requestMatchers("/api/me", "/api/me/**").authenticated()
                         // 乘客端公开只读接口（线路地图 / 班车时刻 / 运营分析）
                         .requestMatchers(HttpMethod.GET,
                                 "/api/app-config",
