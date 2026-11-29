@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import me.ningyu.app.shuttle.iam.domain.IamRole;
 import me.ningyu.app.shuttle.iam.domain.IamRoleRepository;
 import me.ningyu.app.shuttle.model.iam.CreateRoleRequest;
+import me.ningyu.app.shuttle.model.iam.GrantPermissionRequest;
 import me.ningyu.app.shuttle.model.iam.UpdateRoleRequest;
 import org.casbin.jcasbin.main.Enforcer;
 import org.springframework.stereotype.Service;
@@ -73,6 +74,17 @@ public class RoleService
     public void revoke(String code, String resource, String action, String eft)
     {
         enforcer.deletePermissionForUser(code, resource, action, eft);
+    }
+
+    /** 全量替换角色权限：清空该角色的全部 {@code p} 策略，再按列表逐条重建。 */
+    @Transactional
+    public void replacePermissions(String code, List<GrantPermissionRequest> permissions)
+    {
+        enforcer.deletePermissionsForUser(code);
+        for (GrantPermissionRequest p : permissions)
+        {
+            enforcer.addPermissionForUser(code, p.resource(), p.action(), p.eftOrDefault());
+        }
     }
 
     private IamRole get(Long id)

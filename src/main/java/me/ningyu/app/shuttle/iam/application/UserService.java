@@ -6,6 +6,7 @@ import me.ningyu.app.shuttle.iam.domain.IamUser;
 import me.ningyu.app.shuttle.iam.domain.IamUserRepository;
 import me.ningyu.app.shuttle.model.iam.AssignRolesRequest;
 import me.ningyu.app.shuttle.model.iam.CreateUserRequest;
+import me.ningyu.app.shuttle.model.iam.GrantPermissionRequest;
 import me.ningyu.app.shuttle.model.iam.ResetPasswordRequest;
 import me.ningyu.app.shuttle.model.iam.UpdateUserRequest;
 import org.casbin.jcasbin.main.Enforcer;
@@ -99,6 +100,18 @@ public class UserService
     public void revokePermission(Long id, String resource, String action, String eft)
     {
         enforcer.deletePermissionForUser(get(id).getUsername(), resource, action, eft);
+    }
+
+    /** 全量替换用户级直接权限：清空该用户的全部 {@code p} 策略，再按列表逐条重建。 */
+    @Transactional
+    public void replacePermissions(Long id, List<GrantPermissionRequest> permissions)
+    {
+        String username = get(id).getUsername();
+        enforcer.deletePermissionsForUser(username);
+        for (GrantPermissionRequest p : permissions)
+        {
+            enforcer.addPermissionForUser(username, p.resource(), p.action(), p.eftOrDefault());
+        }
     }
 
     @Transactional

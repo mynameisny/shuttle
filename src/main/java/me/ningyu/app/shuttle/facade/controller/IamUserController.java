@@ -9,6 +9,7 @@ import me.ningyu.app.shuttle.iam.domain.IamUser;
 import me.ningyu.app.shuttle.model.iam.AssignRolesRequest;
 import me.ningyu.app.shuttle.model.iam.CreateUserRequest;
 import me.ningyu.app.shuttle.model.iam.GrantPermissionRequest;
+import me.ningyu.app.shuttle.model.iam.ReplacePermissionsRequest;
 import me.ningyu.app.shuttle.model.iam.ResetPasswordRequest;
 import me.ningyu.app.shuttle.model.iam.UpdateUserRequest;
 import org.springframework.http.ResponseEntity;
@@ -95,6 +96,14 @@ public class IamUserController
     public ResponseEntity<Void> grantPermission(@PathVariable Long id, @Valid @RequestBody GrantPermissionRequest request)
     {
         userService.grantPermission(id, request.resource(), request.action(), request.eftOrDefault());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/permissions")
+    @Operation(summary = "全量替换用户级权限")
+    public ResponseEntity<Void> replacePermissions(@PathVariable Long id, @Valid @RequestBody ReplacePermissionsRequest request)
+    {
+        userService.replacePermissions(id, request.permissions());
         return ResponseEntity.noContent().build();
     }
 

@@ -158,53 +158,16 @@
 
 <!-- 用户级权限管理 -->
 <div id="permModal" class="modal-mask" style="display:none">
-    <div class="modal">
+    <div class="modal pb-modal">
         <h3>用户级权限</h3>
         <div class="modal-desc" id="permModalDesc">为用户单独授权（叠加在角色之上，deny 优先）</div>
-
-        <div class="field">
-            <label>授权规则</label>
-            <div class="field-row">
-                <div class="field" style="margin-bottom:0">
-                    <input type="text" class="input" id="fPermRes" placeholder="资源（正则），如 /api/notification.*">
-                </div>
-                <div class="field" style="margin-bottom:0; max-width:150px">
-                    <input type="text" class="input" id="fPermAct" placeholder="动作，如 GET" value=".*">
-                </div>
-                <div class="field" style="margin-bottom:0; max-width:110px">
-                    <select class="select" id="fPermEft">
-                        <option value="allow">允许</option>
-                        <option value="deny">拒绝</option>
-                    </select>
-                </div>
-            </div>
-            <div class="perm-hint">
-                资源/动作均为正则；效果「拒绝」表示显式禁止（deny 优先于 allow）。
-                典型用法：给某用户加一条 <code class="mono">/api/notification.*</code> + <code class="mono">.*</code> + 拒绝，即可在该用户继承的角色之外单独禁掉通知中心。
-            </div>
-        </div>
-
-        <div class="btn-row" style="justify-content:flex-start; margin-top:4px">
-            <button class="btn btn-primary btn-sm" id="btnGrant">添加权限</button>
-        </div>
-
-        <div class="card" style="box-shadow:none; border:1px solid var(--c-border); margin-top:10px">
-            <div class="table-wrap">
-                <table class="tbl">
-                    <thead><tr><th>资源</th><th>动作</th><th>效果</th><th class="col-actions">操作</th></tr></thead>
-                    <tbody id="permTbody"></tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="btn-row">
-            <button class="btn" id="btnPermClose">关闭</button>
-        </div>
+        <div id="permEditor"></div>
     </div>
 </div>
 
 <div id="toast"></div>
 <script src="js/map-common.js"></script>
+<script src="js/perm-builder.js"></script>
 <script src="js/layout.js"></script>
 <script>
     initShell();
@@ -213,7 +176,7 @@
     let allRoles = [];
     let editingId = null;
     let permUserId = null;   // 当前管理用户级权限的用户 id
-    let userPerms = [];      // 当前用户的直接权限行 [sub, obj, act, eft]
+    let permEditor = null;   // 可视化权限编辑器实例
 
     function statusPill(s) {
         if (s === 'DISABLED') return '<span class="pill pill-danger">禁用</span>';
@@ -388,80 +351,30 @@
         await load();
     }
 
-    function eftPill(eft) {
-        return (eft || 'allow') === 'deny'
-            ? '<span class="pill pill-danger no-dot">拒绝</span>'
-            : '<span class="pill pill-ok no-dot">允许</span>';
-    }
-
     async function openPerms(id) {
         const u = users.find(x => x.id === id);
         if (!u) return;
         permUserId = id;
-        $('permModalDesc').textContent = '用户「' + u.username + '」的单独授权（叠加在角色之上）';
-        $('fPermRes').value = '';
-        $('fPermAct').value = '.*';
-        $('fPermEft').value = 'allow';
-        await loadUserPerms();
+        $('permModalDesc').textContent = '用户「' + u.username + '」的单独授权（叠加在角色之上，保存后全量替换）';
         $('permModal').style.display = '';
-        $('fPermRes').focus();
+        await permEditor.open();
     }
-    function closePermModal() { $('permModal').style.display = 'none'; permUserId = null; }
+    function closePermModal() { $('permModal').style.display = 'none'; permUserId = null; permEditor.close(); }
 
-    async function loadUserPerms() {
-        try {
-            userPerms = await api('/api/iam/users/' + permUserId + '/permissions') || [];
-            renderUserPerms();
-        } catch (err) { toast('加载权限失败：' + err.message, true); }
-    }
-
-    function renderUserPerms() {
-        const tbody = $('permTbody');
-        if (!userPerms.length) {
-            tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state" style="padding:24px">' +
-                '<div class="em-title">暂无单独授权</div>' +
-                '<div class="em-desc">权限主要来自角色；这里可补充额外授权或显式拒绝</div></div></td></tr>';
-            return;
-        }
-        tbody.innerHTML = userPerms.map(p =>
-            '<tr>' +
-            '<td class="perm-res">' + esc(p[1] || '') + '</td>' +
-            '<td class="perm-act"><span class="pill pill-neutral no-dot">' + esc(p[2] || '') + '</span></td>' +
-            '<td class="perm-act">' + eftPill(p[3]) + '</td>' +
-            '<td class="col-actions">' +
-            '<button class="perm-del" data-res="' + esc(p[1] || '') + '" data-act="' + esc(p[2] || '') + '" data-eft="' + esc(p[3] || 'allow') + '" title="撤销">' +
-            '<svg class="ico" viewBox="0 0 20 20"><path d="M4 6.4h12M8 6.4V4.2h4v2.2M5.6 6.4l.7 10a1 1 0 0 0 1 .9h5.4a1 1 0 0 0 1-.9l.7-10"/></svg>' +
-            '</button></td>' +
-            '</tr>'
-        ).join('');
-        tbody.querySelectorAll('.perm-del').forEach(b => b.addEventListener('click', () => revokeUserPerm(b.dataset.res, b.dataset.act, b.dataset.eft)));
-    }
-
-    async function grantUserPerm() {
-        const resource = $('fPermRes').value.trim();
-        const action = $('fPermAct').value.trim() || '.*';
-        const eft = $('fPermEft').value;
-        if (!resource) { toast('请填写资源（正则）', true); return; }
-        try {
-            await api('/api/iam/users/' + permUserId + '/permissions', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ resource, action, eft })
-            });
-            toast('已授权');
-            $('fPermRes').value = '';
-            await loadUserPerms();
-        } catch (err) { toast('授权失败：' + err.message, true); }
-    }
-
-    async function revokeUserPerm(resource, action, eft) {
-        try {
-            await api('/api/iam/users/' + permUserId + '/permissions', {
-                method: 'DELETE', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ resource, action, eft: eft || 'allow' })
-            });
-            toast('已撤销');
-            await loadUserPerms();
-        } catch (err) { toast('撤销失败：' + err.message, true); }
+    function initPermEditor() {
+        permEditor = PermBuilder.createEditor({
+            container: $('permEditor'),
+            emptyText: '暂无单独授权，勾选下方资源分组后添加',
+            loadRules: async () => api('/api/iam/users/' + permUserId + '/permissions'),
+            saveRules: async (rules) => {
+                await api('/api/iam/users/' + permUserId + '/permissions', {
+                    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ permissions: rules.map(r => ({ resource: r.resource, action: r.action, eft: r.eft })) })
+                });
+            },
+            onSaved: () => { closePermModal(); },
+            onCancel: () => { closePermModal(); }
+        });
     }
 
     async function remove(id) {
@@ -483,10 +396,6 @@
     $('btnPwSave').addEventListener('click', savePw);
     $('btnRoleCancel').addEventListener('click', closeRoleModal);
     $('btnRoleSave').addEventListener('click', saveRoles);
-    $('btnGrant').addEventListener('click', grantUserPerm);
-    $('btnPermClose').addEventListener('click', closePermModal);
-    $('fPermAct').addEventListener('keydown', e => { if (e.key === 'Enter') grantUserPerm(); });
-    $('fPermRes').addEventListener('keydown', e => { if (e.key === 'Enter') grantUserPerm(); });
     $('modal').addEventListener('click', e => { if (e.target === $('modal')) closeModal(); });
     $('pwModal').addEventListener('click', e => { if (e.target === $('pwModal')) closePwModal(); });
     $('roleModal').addEventListener('click', e => { if (e.target === $('roleModal')) closeRoleModal(); });
@@ -495,6 +404,7 @@
         if (e.key === 'Escape') { closeModal(); closePwModal(); closeRoleModal(); closePermModal(); }
     });
 
+    initPermEditor();
     load();
 </script>
 </body>

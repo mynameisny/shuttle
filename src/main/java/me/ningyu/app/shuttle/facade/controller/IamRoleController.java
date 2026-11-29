@@ -8,6 +8,7 @@ import me.ningyu.app.shuttle.iam.application.RoleService;
 import me.ningyu.app.shuttle.iam.domain.IamRole;
 import me.ningyu.app.shuttle.model.iam.CreateRoleRequest;
 import me.ningyu.app.shuttle.model.iam.GrantPermissionRequest;
+import me.ningyu.app.shuttle.model.iam.ReplacePermissionsRequest;
 import me.ningyu.app.shuttle.model.iam.UpdateRoleRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -70,6 +71,14 @@ public class IamRoleController
     public ResponseEntity<Void> grant(@PathVariable String code, @Valid @RequestBody GrantPermissionRequest request)
     {
         roleService.grant(code, request.resource(), request.action(), request.eftOrDefault());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{code}/permissions")
+    @Operation(summary = "全量替换角色权限")
+    public ResponseEntity<Void> replace(@PathVariable String code, @Valid @RequestBody ReplacePermissionsRequest request)
+    {
+        roleService.replacePermissions(code, request.permissions());
         return ResponseEntity.noContent().build();
     }
 
