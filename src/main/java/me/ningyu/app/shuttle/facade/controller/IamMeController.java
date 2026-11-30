@@ -11,10 +11,13 @@ import me.ningyu.app.shuttle.model.iam.UpdateProfileRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 个人中心：当前登录用户查看 / 维护自己的资料与密码。
@@ -53,5 +56,13 @@ public class IamMeController
     {
         userService.changePassword(authentication.getName(), request);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/avatar")
+    @Operation(summary = "上传我的头像", description = "压缩后存盘，更新并返回最新个人信息")
+    public ResponseEntity<MeProfileResponse> uploadAvatar(Authentication authentication,
+                                                          @RequestParam("file") MultipartFile file)
+    {
+        return ResponseEntity.ok(userService.updateAvatar(authentication.getName(), file));
     }
 }

@@ -35,6 +35,6 @@ public class AuthService
 
         String token = jwtService.issue(user.getUsername(), user.getId());
         List<String> roles = accessDecisionService.rolesOf(user.getUsername());
-        return new LoginResponse(token, "Bearer", user.getUsername(), user.getDisplayName(), roles);
+        return new LoginResponse(token, "Bearer", user.getUsername(), user.getDisplayName(), user.getAvatarUrl(), roles);
     }
 }

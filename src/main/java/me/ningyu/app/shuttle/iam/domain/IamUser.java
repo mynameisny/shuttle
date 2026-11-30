@@ -51,6 +51,10 @@ public class IamUser extends AbstractAuditable
     @Column(name = "email", length = 100, columnDefinition = "VARCHAR(100) COMMENT '邮箱'")
     private String email;
 
+    /** 头像相对 URL（如 /uploads/avatars/2026/11/xxx.jpg），空则显示首字母占位。 */
+    @Column(name = "avatar_url", length = 255, columnDefinition = "VARCHAR(255) COMMENT '头像URL'")
+    private String avatarUrl;
+
     /** 账号状态（ACTIVE / DISABLED / LOCKED）。 */
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20,

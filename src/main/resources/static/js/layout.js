@@ -199,20 +199,31 @@ function renderItem(it, activeKey, depth) {
     return html;
 }
 
+// 头像 HTML：有 avatarUrl 显示图片，否则回退首字母占位。
+function avatarHtml(user, large) {
+    const cls = 'tb-user-avatar' + (large ? ' tb-avatar-lg' : '');
+    const initial = (user.displayName || user.username || '?').charAt(0).toUpperCase();
+    if (user.avatarUrl) {
+        return '<span class="' + cls + '">' +
+            '<img src="' + _e(user.avatarUrl) + '" alt="头像">' +
+            '</span>';
+    }
+    return '<span class="' + cls + '">' + _e(initial) + '</span>';
+}
+
 function buildUserBar() {
     // 依赖 map-common.js 提供的 getAuthUser / clearAuth（login.html 不引入本文件，安全）
     const user = (typeof getAuthUser === 'function') ? getAuthUser() : null;
     if (!user || !user.username) return '';
-    const initial = (user.displayName || user.username || '?').charAt(0).toUpperCase();
     const name = user.displayName || user.username;
     const roles = user.roles || [];
     return '<div class="tb-user" id="tbUser">' +
         '<button class="tb-user-trigger" id="tbUserTrigger" type="button" title="个人中心" aria-haspopup="true" aria-expanded="false">' +
-        '<span class="tb-user-avatar">' + _e(initial) + '</span>' +
+        avatarHtml(user, false) +
         '</button>' +
         '<div class="tb-menu" id="tbMenu" hidden>' +
         '<div class="tb-menu-head" id="btnProfile" role="button" tabindex="0" title="编辑个人信息">' +
-        '<span class="tb-user-avatar tb-avatar-lg">' + _e(initial) + '</span>' +
+        avatarHtml(user, true) +
         '<div class="tb-menu-id">' +
         '<div class="tb-menu-name">' + _e(name) + '</div>' +
         '<div class="tb-menu-username">@' + _e(user.username) + '</div>' +
@@ -290,6 +301,16 @@ function bindUserMenu(tb) {
 
 let _profileMask = null;
 
+// 弹窗头像预览：有 avatarUrl 显示图片，否则回退首字母。
+function renderPfAvatar(mask, avatarUrl, displayName, username) {
+    const el = mask.querySelector('#pfAvatar');
+    if (!el) return;
+    const initial = (displayName || username || '?').charAt(0).toUpperCase();
+    el.innerHTML = avatarUrl
+        ? '<img src="' + _e(avatarUrl) + '" alt="头像">'
+        : _e(initial);
+}
+
 // 动态创建个人信息弹窗（惰性创建一次，之后复用并填充最新值）
 function ensureProfileModal() {
     if (_profileMask) return _profileMask;
@@ -301,6 +322,14 @@ function ensureProfileModal() {
         '<div class="modal" style="width:480px" role="dialog" aria-modal="true" aria-labelledby="pfTitle">' +
         '<h3 id="pfTitle">个人信息</h3>' +
         '<div class="modal-desc">维护你的显示名与联系方式，或修改登录密码</div>' +
+        '<div class="pf-avatar-row">' +
+        '<div class="pf-avatar" id="pfAvatar"></div>' +
+        '<div class="pf-avatar-actions">' +
+        '<button class="btn" id="pfUploadAvatar" type="button">上传头像</button>' +
+        '<input type="file" id="pfAvatarFile" accept="image/*" hidden>' +
+        '<div class="pf-avatar-hint">支持 JPG / PNG，保存时自动压缩</div>' +
+        '</div>' +
+        '</div>' +
         '<div class="field"><label>用户名</label><input class="input" id="pfUsername" readonly></div>' +
         '<div class="field"><label>显示名</label><input class="input" id="pfDisplayName" maxlength="50" placeholder="用于界面展示的姓名"></div>' +
         '<div class="field"><label>手机号</label><input class="input" id="pfPhone" maxlength="20" placeholder="选填"></div>' +
@@ -324,6 +353,29 @@ function ensureProfileModal() {
     mask.querySelector('#pfCancel').addEventListener('click', close);
     mask.addEventListener('click', e => { if (e.target === mask) close(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && mask.style.display !== 'none') close(); });
+
+    // 上传头像
+    const avatarFile = mask.querySelector('#pfAvatarFile');
+    mask.querySelector('#pfUploadAvatar').addEventListener('click', () => avatarFile.click());
+    avatarFile.addEventListener('change', async () => {
+        const file = avatarFile.files && avatarFile.files[0];
+        if (!file) return;
+        const fd = new FormData();
+        fd.append('file', file);
+        try {
+            const profile = await api('/api/me/avatar', { method: 'POST', body: fd });
+            // 同步缓存 avatarUrl 并刷新顶栏头像 + 弹窗预览
+            const cur = (typeof getAuthUser === 'function' ? getAuthUser() : null) || {};
+            setAuth(getToken(), Object.assign({}, cur, { avatarUrl: profile.avatarUrl }));
+            refreshUserBar();
+            renderPfAvatar(mask, profile.avatarUrl, profile.displayName, profile.username);
+            toast('头像已更新');
+        } catch (e) {
+            toast(e.message, true);
+        } finally {
+            avatarFile.value = '';
+        }
+    });
 
     // 保存资料
     mask.querySelector('#pfSave').addEventListener('click', async () => {
@@ -395,6 +447,7 @@ async function openProfileModal() {
     mask.querySelector('#pfDisplayName').value = profile.displayName || '';
     mask.querySelector('#pfPhone').value = profile.phone || '';
     mask.querySelector('#pfEmail').value = profile.email || '';
+    renderPfAvatar(mask, profile.avatarUrl, profile.displayName, profile.username);
     mask.querySelector('#pfOldPwd').value = '';
     mask.querySelector('#pfNewPwd').value = '';
     mask.querySelector('#pfConfirmPwd').value = '';

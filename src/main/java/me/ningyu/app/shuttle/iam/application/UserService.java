@@ -12,10 +12,12 @@ import me.ningyu.app.shuttle.model.iam.MeProfileResponse;
 import me.ningyu.app.shuttle.model.iam.ResetPasswordRequest;
 import me.ningyu.app.shuttle.model.iam.UpdateProfileRequest;
 import me.ningyu.app.shuttle.model.iam.UpdateUserRequest;
+import me.ningyu.app.shuttle.storage.StorageService;
 import org.casbin.jcasbin.main.Enforcer;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -29,6 +31,7 @@ public class UserService
     private final IamUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final Enforcer enforcer;
+    private final StorageService storageService;
 
     public List<IamUser> list()
     {
@@ -167,6 +170,21 @@ public class UserService
         userRepository.save(user);
     }
 
+    @Transactional
+    public MeProfileResponse updateAvatar(String username, MultipartFile file)
+    {
+        IamUser user = getByUsername(username);
+        String oldUrl = user.getAvatarUrl();
+        String url = storageService.store(file, "avatars");
+        user.setAvatarUrl(url);
+        userRepository.save(user);
+        if (oldUrl != null)
+        {
+            storageService.delete(oldUrl);
+        }
+        return toProfile(user);
+    }
+
     private IamUser getByUsername(String username)
     {
         return userRepository.findByUsername(username)
@@ -181,6 +199,7 @@ public class UserService
                 user.getDisplayName(),
                 user.getPhone(),
                 user.getEmail(),
+                user.getAvatarUrl(),
                 enforcer.getRolesForUser(user.getUsername()));
     }
 }

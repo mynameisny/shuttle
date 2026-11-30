@@ -11,6 +11,7 @@ public record MeProfileResponse(
         String displayName,
         String phone,
         String email,
+        String avatarUrl,
         List<String> roles)
 {
 }
