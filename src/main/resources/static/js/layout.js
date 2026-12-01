@@ -293,7 +293,7 @@ function bindUserMenu(tb) {
     if (messages) {
         messages.addEventListener('click', () => {
             close();
-            openProfileModal('messages');
+            openInboxModal();
         });
     }
 
@@ -336,7 +336,6 @@ function ensureProfileModal() {
         '<div class="seg pf-tabs" role="tablist">' +
         '<button class="active" data-pf-tab="profile" type="button" role="tab" aria-selected="true">个人资料</button>' +
         '<button data-pf-tab="password" type="button" role="tab" aria-selected="false">修改密码</button>' +
-        '<button data-pf-tab="messages" type="button" role="tab" aria-selected="false">站内信</button>' +
         '</div>' +
         '<div class="pf-panel" data-pf-panel="profile" role="tabpanel">' +
         '<div class="pf-avatar-row">' +
@@ -365,13 +364,6 @@ function ensureProfileModal() {
         '<button class="btn btn-primary" id="pfChangePwd" type="button">修改密码</button>' +
         '</div>' +
         '</div>' +
-        '<div class="pf-panel" data-pf-panel="messages" role="tabpanel" hidden>' +
-        '<div class="pf-inbox-head">' +
-        '<span class="pf-inbox-title">我的消息</span>' +
-        '<span class="pf-unread-badge hidden" id="pfUnreadBadge"></span>' +
-        '</div>' +
-        '<div class="pf-inbox-list" id="pfInboxList"></div>' +
-        '</div>' +
         '</div>';
     document.body.appendChild(mask);
 
@@ -380,63 +372,12 @@ function ensureProfileModal() {
     mask.addEventListener('click', e => { if (e.target === mask) close(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && mask.style.display !== 'none') close(); });
 
-    // 站内信：拉取当前账号站内信并渲染
-    function fmtPfTime(s) {
-        return s ? String(s).replace('T', ' ').slice(0, 16) : '';
-    }
-    async function loadPfInbox() {
-        const listEl = mask.querySelector('#pfInboxList');
-        const badge = mask.querySelector('#pfUnreadBadge');
-        try {
-            const [items, unread] = await Promise.all([
-                api('/api/me/inbox'),
-                api('/api/me/inbox/unread-count')
-            ]);
-            renderPfInbox(listEl, badge, items || [], unread || 0);
-        } catch (e) {
-            listEl.innerHTML = '<div class="pf-inbox-empty">' + _e(e.message || '加载失败') + '</div>';
-        }
-    }
-    function renderPfInbox(listEl, badge, items, unread) {
-        if (unread > 0) {
-            badge.textContent = '未读 ' + unread + ' 条';
-            badge.classList.remove('hidden');
-        } else {
-            badge.classList.add('hidden');
-        }
-        if (!items.length) {
-            listEl.innerHTML = '<div class="pf-inbox-empty">暂无站内信</div>';
-            return;
-        }
-        listEl.innerHTML = items.map(m => {
-            const isRead = !!m.isRead;
-            return '<div class="pf-inbox-item' + (isRead ? '' : ' unread') + '" data-inbox-id="' + m.id + '">' +
-                '<div class="pf-inbox-row">' +
-                '<span class="pf-inbox-title">' + _e(m.title || '（无标题）') + '</span>' +
-                '<span class="pf-inbox-time">' + _e(fmtPfTime(m.createdDate)) + '</span>' +
-                '</div>' +
-                '<div class="pf-inbox-body">' + _e(m.content || '') + '</div>' +
-                '</div>';
-        }).join('');
-        listEl.querySelectorAll('.pf-inbox-item.unread').forEach(el => {
-            el.addEventListener('click', async () => {
-                const id = parseInt(el.dataset.inboxId, 10);
-                try {
-                    await api('/api/me/inbox/' + id, { method: 'PUT' });
-                    toast('已标记为已读');
-                    await loadPfInbox();
-                } catch (e) { toast(e.message, true); }
-            });
-        });
-    }
-
-    // 标签页切换：个人资料 / 修改密码 / 站内信
+    // 标签页切换：个人资料 / 修改密码
     const switchTab = (name) => {
         mask.querySelectorAll('.pf-tabs [data-pf-tab]').forEach(t =>
             t.classList.toggle('active', t.getAttribute('data-pf-tab') === name));
         mask.querySelectorAll('.pf-panel').forEach(p =>
             p.hidden = p.getAttribute('data-pf-panel') !== name);
-        if (name === 'messages') loadPfInbox();
     };
     _profileSwitchTab = switchTab;
     mask.querySelectorAll('.pf-tabs [data-pf-tab]').forEach(t =>
@@ -521,9 +462,8 @@ function ensureProfileModal() {
     return mask;
 }
 
-// 打开个人信息弹窗：拉取最新资料填充后展示；tab 指定初始标签页（profile/password/messages）
-async function openProfileModal(tab) {
-    tab = tab || 'profile';
+// 打开个人信息弹窗：拉取最新资料填充后展示，默认回到「个人资料」标签页
+async function openProfileModal() {
     let profile;
     try {
         profile = await api('/api/me');
@@ -540,8 +480,101 @@ async function openProfileModal(tab) {
     mask.querySelector('#pfOldPwd').value = '';
     mask.querySelector('#pfNewPwd').value = '';
     mask.querySelector('#pfConfirmPwd').value = '';
-    if (_profileSwitchTab) _profileSwitchTab(tab);
+    if (_profileSwitchTab) _profileSwitchTab('profile');
     mask.style.display = 'flex';
+}
+
+// --------------------------------------------------------------------------
+// 站内信：独立弹窗（点右上角头像 → 下拉菜单 → 查看消息）
+// --------------------------------------------------------------------------
+
+let _inboxMask = null;
+
+function fmtInboxTime(s) {
+    return s ? String(s).replace('T', ' ').slice(0, 16) : '';
+}
+
+function renderInbox(mask, items, unread) {
+    const listEl = mask.querySelector('#inboxList');
+    const badge = mask.querySelector('#inboxUnreadBadge');
+    if (unread > 0) {
+        badge.textContent = '未读 ' + unread + ' 条';
+        badge.classList.remove('hidden');
+    } else {
+        badge.classList.add('hidden');
+    }
+    if (!items.length) {
+        listEl.innerHTML = '<div class="pf-inbox-empty">暂无站内信</div>';
+        return;
+    }
+    listEl.innerHTML = items.map(m => {
+        const isRead = !!m.isRead;
+        return '<div class="pf-inbox-item' + (isRead ? '' : ' unread') + '" data-inbox-id="' + m.id + '">' +
+            '<div class="pf-inbox-row">' +
+            '<span class="pf-inbox-title">' + _e(m.title || '（无标题）') + '</span>' +
+            '<span class="pf-inbox-time">' + _e(fmtInboxTime(m.createdDate)) + '</span>' +
+            '</div>' +
+            '<div class="pf-inbox-body">' + _e(m.content || '') + '</div>' +
+            '</div>';
+    }).join('');
+    listEl.querySelectorAll('.pf-inbox-item.unread').forEach(el => {
+        el.addEventListener('click', async () => {
+            const id = parseInt(el.dataset.inboxId, 10);
+            try {
+                await api('/api/me/inbox/' + id, { method: 'PUT' });
+                toast('已标记为已读');
+                await loadInbox(mask);
+            } catch (e) { toast(e.message, true); }
+        });
+    });
+}
+
+async function loadInbox(mask) {
+    const listEl = mask.querySelector('#inboxList');
+    try {
+        const [items, unread] = await Promise.all([
+            api('/api/me/inbox'),
+            api('/api/me/inbox/unread-count')
+        ]);
+        renderInbox(mask, items || [], unread || 0);
+    } catch (e) {
+        listEl.innerHTML = '<div class="pf-inbox-empty">' + _e(e.message || '加载失败') + '</div>';
+    }
+}
+
+function ensureInboxModal() {
+    if (_inboxMask) return _inboxMask;
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.id = 'inboxMask';
+    mask.style.display = 'none';
+    mask.innerHTML =
+        '<div class="modal" style="width:520px" role="dialog" aria-modal="true" aria-labelledby="inboxTitle">' +
+        '<h3 id="inboxTitle">站内信</h3>' +
+        '<div class="modal-desc">查看系统发送给你的通知消息</div>' +
+        '<div class="pf-inbox-head">' +
+        '<span class="pf-inbox-title">我的消息</span>' +
+        '<span class="pf-unread-badge hidden" id="inboxUnreadBadge"></span>' +
+        '</div>' +
+        '<div class="pf-inbox-list" id="inboxList"></div>' +
+        '<div class="btn-row" style="border-top:none;margin-top:2px;padding-top:2px">' +
+        '<button class="btn" id="inboxClose" type="button">关闭</button>' +
+        '</div>' +
+        '</div>';
+    document.body.appendChild(mask);
+
+    const close = () => { mask.style.display = 'none'; };
+    mask.querySelector('#inboxClose').addEventListener('click', close);
+    mask.addEventListener('click', e => { if (e.target === mask) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && mask.style.display !== 'none') close(); });
+
+    return mask;
+}
+
+async function openInboxModal() {
+    const mask = ensureInboxModal();
+    mask.style.display = 'flex';
+    await loadInbox(mask);
 }
 
 // 资料变更后重绘右上角用户条（头像首字母 / 菜单姓名）
