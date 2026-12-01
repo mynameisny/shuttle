@@ -132,11 +132,15 @@ public class NotificationService
                     .build());
         }
 
-        // 站内信：自动规则且渠道含 INBOX 时落库
+        // 站内信：自动规则且渠道含 INBOX 时落库；仅对有账号（含 INBOX 联系方式）的接收人落站内信
         if (rule.getTriggerMode() == TriggerMode.AUTO && inboxEnabled)
         {
             for (Recipient recipient : recipients)
             {
+                if (recipient.contacts() == null || !recipient.contacts().containsKey("INBOX"))
+                {
+                    continue;
+                }
                 inboxRepository.save(NotificationInbox.builder()
                         .notificationId(saved.getId())
                         .recipientId(recipient.recipientId())

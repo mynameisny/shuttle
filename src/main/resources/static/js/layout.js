@@ -141,7 +141,8 @@ const ICONS = {
     pin: '<path d="M10 17.4s5.4-5 5.4-9a5.4 5.4 0 1 0-10.8 0c0 4 5.4 9 5.4 9z"/><circle cx="10" cy="8.2" r="2"/>',
     tag: '<path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h4L16 10.5v2.5l-3 3H6.5L3 12.5z"/><circle cx="7" cy="7" r="1.1"/>',
     wrench: '<path d="M12.4 3.2a4.4 4.4 0 0 0-5.6 5.6l-3.4 3.4a1.8 1.8 0 0 0 2.5 2.5l3.4-3.4a4.4 4.4 0 0 0 5.6-5.6l-2.6 2.6-2.4-.6-.6-2.4z"/>',
-    inBox: '<path d="M3 6.6 10 3l7 3.6V14L10 17.6 3 14z"/><path d="M3 6.6 10 10l7-3.4"/>'
+    inBox: '<path d="M3 6.6 10 3l7 3.6V14L10 17.6 3 14z"/><path d="M3 6.6 10 10l7-3.4"/>',
+    bell: '<path d="M10 2.8a4.6 4.6 0 0 0-4.6 4.6c0 3-1.1 4.5-2.1 5.2a.9.9 0 0 0 .5 1.6h12.4a.9.9 0 0 0 .5-1.6c-1-.7-2.1-2.2-2.1-5.2A4.6 4.6 0 0 0 10 2.8z"/><path d="M8.4 16.8a1.7 1.7 0 0 0 3.2 0"/>'
 };
 
 function iconSvg(name, cls) {
@@ -230,6 +231,7 @@ function buildUserBar() {
         (roles.length ? '<div class="tb-menu-roles">角色：' + _e(roles.join(' · ')) + '</div>' : '') +
         '</div>' +
         '</div>' +
+        '<button class="tb-menu-item" id="btnMessages" type="button">' + iconSvg('bell') + '<span>查看消息</span></button>' +
         '<button class="tb-menu-logout" id="btnLogout" type="button">' + iconSvg('logout') + '<span>退出登录</span></button>' +
         '</div>' +
         '</div>';
@@ -255,6 +257,7 @@ function bindUserMenu(tb) {
     const menu = tb.querySelector('#tbMenu');
     const logout = tb.querySelector('#btnLogout');
     const profile = tb.querySelector('#btnProfile');
+    const messages = tb.querySelector('#btnMessages');
     if (!wrap || !trigger || !menu) return;
 
     const close = () => {
@@ -287,6 +290,13 @@ function bindUserMenu(tb) {
         });
     }
 
+    if (messages) {
+        messages.addEventListener('click', () => {
+            close();
+            openProfileModal('messages');
+        });
+    }
+
     if (logout) {
         logout.addEventListener('click', () => {
             if (typeof clearAuth === 'function') clearAuth();
@@ -300,6 +310,7 @@ function bindUserMenu(tb) {
 // --------------------------------------------------------------------------
 
 let _profileMask = null;
+let _profileSwitchTab = null;   // 弹窗标签页切换函数（openProfileModal 打开时重置到「个人资料」）
 
 // 弹窗头像预览：有 avatarUrl 显示图片，否则回退首字母。
 function renderPfAvatar(mask, avatarUrl, displayName, username) {
@@ -321,7 +332,13 @@ function ensureProfileModal() {
     mask.innerHTML =
         '<div class="modal" style="width:480px" role="dialog" aria-modal="true" aria-labelledby="pfTitle">' +
         '<h3 id="pfTitle">个人信息</h3>' +
-        '<div class="modal-desc">维护你的显示名与联系方式，或修改登录密码</div>' +
+        '<div class="modal-desc">维护你的头像、显示名与联系方式，或修改登录密码</div>' +
+        '<div class="seg pf-tabs" role="tablist">' +
+        '<button class="active" data-pf-tab="profile" type="button" role="tab" aria-selected="true">个人资料</button>' +
+        '<button data-pf-tab="password" type="button" role="tab" aria-selected="false">修改密码</button>' +
+        '<button data-pf-tab="messages" type="button" role="tab" aria-selected="false">站内信</button>' +
+        '</div>' +
+        '<div class="pf-panel" data-pf-panel="profile" role="tabpanel">' +
         '<div class="pf-avatar-row">' +
         '<div class="pf-avatar" id="pfAvatar"></div>' +
         '<div class="pf-avatar-actions">' +
@@ -335,24 +352,95 @@ function ensureProfileModal() {
         '<div class="field"><label>手机号</label><input class="input" id="pfPhone" maxlength="20" placeholder="选填"></div>' +
         '<div class="field"><label>邮箱</label><input class="input" id="pfEmail" maxlength="100" placeholder="选填"></div>' +
         '<div class="btn-row" style="border-top:none;margin-top:2px;padding-top:2px">' +
-        '<button class="btn" id="pfCancel" type="button">取消</button>' +
+        '<button class="btn pf-cancel" type="button">取消</button>' +
         '<button class="btn btn-primary" id="pfSave" type="button">保存资料</button>' +
         '</div>' +
-        '<div style="border-top:1px solid var(--c-border);margin:18px 0 14px"></div>' +
-        '<div style="font-size:13px;font-weight:620;margin-bottom:12px">修改密码</div>' +
+        '</div>' +
+        '<div class="pf-panel" data-pf-panel="password" role="tabpanel" hidden>' +
         '<div class="field"><label>原密码</label><input class="input" type="password" id="pfOldPwd" autocomplete="current-password"></div>' +
         '<div class="field"><label>新密码 <span class="req">*</span></label><input class="input" type="password" id="pfNewPwd" autocomplete="new-password" placeholder="至少 6 位"></div>' +
         '<div class="field"><label>确认新密码 <span class="req">*</span></label><input class="input" type="password" id="pfConfirmPwd" autocomplete="new-password"></div>' +
         '<div class="btn-row" style="border-top:none;margin-top:2px;padding-top:2px">' +
-        '<button class="btn" id="pfChangePwd" type="button">修改密码</button>' +
+        '<button class="btn pf-cancel" type="button">取消</button>' +
+        '<button class="btn btn-primary" id="pfChangePwd" type="button">修改密码</button>' +
+        '</div>' +
+        '</div>' +
+        '<div class="pf-panel" data-pf-panel="messages" role="tabpanel" hidden>' +
+        '<div class="pf-inbox-head">' +
+        '<span class="pf-inbox-title">我的消息</span>' +
+        '<span class="pf-unread-badge hidden" id="pfUnreadBadge"></span>' +
+        '</div>' +
+        '<div class="pf-inbox-list" id="pfInboxList"></div>' +
         '</div>' +
         '</div>';
     document.body.appendChild(mask);
 
     const close = () => { mask.style.display = 'none'; };
-    mask.querySelector('#pfCancel').addEventListener('click', close);
+    mask.querySelectorAll('.pf-cancel').forEach(b => b.addEventListener('click', close));
     mask.addEventListener('click', e => { if (e.target === mask) close(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && mask.style.display !== 'none') close(); });
+
+    // 站内信：拉取当前账号站内信并渲染
+    function fmtPfTime(s) {
+        return s ? String(s).replace('T', ' ').slice(0, 16) : '';
+    }
+    async function loadPfInbox() {
+        const listEl = mask.querySelector('#pfInboxList');
+        const badge = mask.querySelector('#pfUnreadBadge');
+        try {
+            const [items, unread] = await Promise.all([
+                api('/api/me/inbox'),
+                api('/api/me/inbox/unread-count')
+            ]);
+            renderPfInbox(listEl, badge, items || [], unread || 0);
+        } catch (e) {
+            listEl.innerHTML = '<div class="pf-inbox-empty">' + _e(e.message || '加载失败') + '</div>';
+        }
+    }
+    function renderPfInbox(listEl, badge, items, unread) {
+        if (unread > 0) {
+            badge.textContent = '未读 ' + unread + ' 条';
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+        if (!items.length) {
+            listEl.innerHTML = '<div class="pf-inbox-empty">暂无站内信</div>';
+            return;
+        }
+        listEl.innerHTML = items.map(m => {
+            const isRead = !!m.isRead;
+            return '<div class="pf-inbox-item' + (isRead ? '' : ' unread') + '" data-inbox-id="' + m.id + '">' +
+                '<div class="pf-inbox-row">' +
+                '<span class="pf-inbox-title">' + _e(m.title || '（无标题）') + '</span>' +
+                '<span class="pf-inbox-time">' + _e(fmtPfTime(m.createdDate)) + '</span>' +
+                '</div>' +
+                '<div class="pf-inbox-body">' + _e(m.content || '') + '</div>' +
+                '</div>';
+        }).join('');
+        listEl.querySelectorAll('.pf-inbox-item.unread').forEach(el => {
+            el.addEventListener('click', async () => {
+                const id = parseInt(el.dataset.inboxId, 10);
+                try {
+                    await api('/api/me/inbox/' + id, { method: 'PUT' });
+                    toast('已标记为已读');
+                    await loadPfInbox();
+                } catch (e) { toast(e.message, true); }
+            });
+        });
+    }
+
+    // 标签页切换：个人资料 / 修改密码 / 站内信
+    const switchTab = (name) => {
+        mask.querySelectorAll('.pf-tabs [data-pf-tab]').forEach(t =>
+            t.classList.toggle('active', t.getAttribute('data-pf-tab') === name));
+        mask.querySelectorAll('.pf-panel').forEach(p =>
+            p.hidden = p.getAttribute('data-pf-panel') !== name);
+        if (name === 'messages') loadPfInbox();
+    };
+    _profileSwitchTab = switchTab;
+    mask.querySelectorAll('.pf-tabs [data-pf-tab]').forEach(t =>
+        t.addEventListener('click', () => switchTab(t.getAttribute('data-pf-tab'))));
 
     // 上传头像
     const avatarFile = mask.querySelector('#pfAvatarFile');
@@ -433,8 +521,9 @@ function ensureProfileModal() {
     return mask;
 }
 
-// 打开个人信息弹窗：拉取最新资料填充后展示
-async function openProfileModal() {
+// 打开个人信息弹窗：拉取最新资料填充后展示；tab 指定初始标签页（profile/password/messages）
+async function openProfileModal(tab) {
+    tab = tab || 'profile';
     let profile;
     try {
         profile = await api('/api/me');
@@ -451,6 +540,7 @@ async function openProfileModal() {
     mask.querySelector('#pfOldPwd').value = '';
     mask.querySelector('#pfNewPwd').value = '';
     mask.querySelector('#pfConfirmPwd').value = '';
+    if (_profileSwitchTab) _profileSwitchTab(tab);
     mask.style.display = 'flex';
 }
 

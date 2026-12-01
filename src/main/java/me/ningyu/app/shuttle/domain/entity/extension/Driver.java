@@ -40,6 +40,14 @@ public class Driver extends AbstractAuditable
     private String phone;
 
     /**
+     * 绑定登录账号用户名（关联 IAM 账号，可空）。
+     *
+     * <p>为空表示该司机无登录账号：通知只发短信（SMS），不落站内信（INBOX）。
+     */
+    @Column(name = "username", length = 50, columnDefinition = "VARCHAR(50) COMMENT '绑定账号用户名'")
+    private String username;
+
+    /**
      * 司机状态（在岗 / 休假 / 停用）。
      */
     @Column(name = "status", columnDefinition = "VARCHAR(20) DEFAULT '在岗' COMMENT '司机状态（在岗/休假/停用）'")

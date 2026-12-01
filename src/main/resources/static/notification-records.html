@@ -103,7 +103,7 @@
                 <div class="inbox-query">
                     <label class="search-wrap">
                         <svg class="ico" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.4"/><path d="M13 13l3.4 3.4"/></svg>
-                        <input type="text" class="search" id="inboxRecipient" placeholder="输入接收人手机号查询站内信…">
+                        <input type="text" class="search" id="inboxRecipient" placeholder="输入账号用户名查询（留空查看本人站内信）…">
                     </label>
                     <button class="btn btn-primary" id="btnQueryInbox">查询</button>
                     <span class="unread-badge hidden" id="unreadBadge"></span>
@@ -311,12 +311,13 @@
     /* ---------- 站内信 ---------- */
     async function queryInbox() {
         const v = $('inboxRecipient').value.trim();
-        if (!v) { toast('请输入接收人手机号', true); return; }
         inboxRecipient = v;
+        // 留空查当前登录账号，填 username 查指定账号
+        const q = v ? ('?username=' + encodeURIComponent(v)) : '';
         try {
             const [list, unread] = await Promise.all([
-                api(API.inbox + '?recipientId=' + encodeURIComponent(v)),
-                api(API.inbox + '/unread-count?recipientId=' + encodeURIComponent(v))
+                api(API.inbox + q),
+                api(API.inbox + '/unread-count' + q)
             ]);
             await loadWritePerms('/api/notifications');
             renderInbox(list || [], unread || 0);
@@ -335,8 +336,8 @@
         const tbody = $('inboxTbody');
         if (!list.length) {
             tbody.innerHTML = '<tr><td colspan="6">' +
-                '<div class="empty-state"><div class="em-title">该手机号暂无站内信</div>' +
-                '<div class="em-desc">接收人：' + esc(inboxRecipient) + '</div></div></td></tr>';
+                '<div class="empty-state"><div class="em-title">暂无站内信</div>' +
+                '<div class="em-desc">' + (inboxRecipient ? ('账号：' + esc(inboxRecipient)) : '当前账号暂无站内信') + '</div></div></td></tr>';
             return;
         }
         tbody.innerHTML = list.map(m => {
@@ -374,7 +375,7 @@
 
     async function markRead(id) {
         try {
-            await api(API.inbox + '/' + id + '/read', { method: 'PUT' });
+            await api(API.inbox + '/' + id, { method: 'PUT' });
             toast('已标记为已读');
             await queryInbox();
         } catch (err) { toast('操作失败：' + err.message, true); }
@@ -382,7 +383,7 @@
 
     /* ---------- 事件绑定 ---------- */
     $('tabRecordsBtn').addEventListener('click', () => switchTab('records'));
-    $('tabInboxBtn').addEventListener('click', () => switchTab('inbox'));
+    $('tabInboxBtn').addEventListener('click', () => { switchTab('inbox'); queryInbox(); });
     $('btnClose').addEventListener('click', () => $('modal').style.display = 'none');
     $('btnInboxClose').addEventListener('click', () => $('inboxModal').style.display = 'none');
     $('btnQueryInbox').addEventListener('click', queryInbox);
@@ -400,7 +401,13 @@
     (async function init() {
         try {
             meta = await api(API.meta);
-            await loadRecords();
+            // 深链：?tab=inbox 直接进入站内信（头像下拉「查看消息」入口），并自动加载本人站内信
+            if (new URLSearchParams(location.search).get('tab') === 'inbox') {
+                switchTab('inbox');
+                await queryInbox();
+            } else {
+                await loadRecords();
+            }
         } catch (err) {
             toast('初始化失败：' + err.message, true);
         }

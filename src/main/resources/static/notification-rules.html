@@ -502,7 +502,7 @@
                 '<td class="muted" style="font-size:12px">' + recips + '</td>' +
                 '<td style="font-size:12px">' + summarizeCondition(r.conditionExpression, r.eventType) + '</td>' +
                 '<td>' +
-                (can('/api/notification-rules', 'PUT')
+                (can('/api/notification-rules', 'PATCH')
                     ? '<label class="switch"><input type="checkbox" data-toggle="' + r.id + '"' + (r.enabled ? ' checked' : '') + '><span class="slider"></span></label>'
                     : '<span class="pill no-dot ' + (r.enabled ? 'pill-ok' : 'pill-neutral') + '">' + (r.enabled ? '启用' : '停用') + '</span>') + '</td>' +
                 '<td class="col-actions">' +
@@ -518,7 +518,7 @@
 
     async function toggle(id, enabled) {
         try {
-            await api(API.rules + '/' + id + '/enabled?enabled=' + enabled, { method: 'PUT' });
+            await api(API.rules + '/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: enabled }) });
             const r = rules.find(x => x.id === id);
             if (r) r.enabled = enabled;
             toast(enabled ? '已启用' : '已停用');
@@ -774,7 +774,7 @@
                     '<option value="' + esc(r.code) + '"' + (rc.resolverType === r.code ? ' selected' : '') + '>' +
                     esc(r.name) + '</option>').join('') +
                 '</select>' +
-                '<input type="text" class="recip-value" data-vidx="' + i + '" placeholder="手机号，逗号分隔" ' +
+                '<input type="text" class="recip-value" data-vidx="' + i + '" placeholder="用户名，逗号分隔" ' +
                 'value="' + esc(rc.customValue) + '" style="' + (need ? '' : 'display:none') + '">' +
                 '<button class="icon-btn" data-delrec="' + i + '" title="移除">' +
                 '<svg class="ico" viewBox="0 0 20 20"><path d="M5.2 5.2l9.6 9.6M14.8 5.2l-9.6 9.6"/></svg></button>' +

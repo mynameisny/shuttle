@@ -46,15 +46,15 @@ public class NotificationQueryService
     }
 
     @Transactional(readOnly = true)
-    public List<NotificationInbox> listInbox(String recipientId)
+    public List<NotificationInbox> listInbox(String username)
     {
-        return inboxRepository.findByRecipientIdOrderByCreatedDateDesc(recipientId);
+        return inboxRepository.findByRecipientIdOrderByCreatedDateDesc(username);
     }
 
     @Transactional(readOnly = true)
-    public long unreadCount(String recipientId)
+    public long unreadCount(String username)
     {
-        return inboxRepository.countByRecipientIdAndIsReadFalse(recipientId);
+        return inboxRepository.countByRecipientIdAndIsReadFalse(username);
     }
 
     @Transactional
@@ -62,6 +62,24 @@ public class NotificationQueryService
     {
         NotificationInbox inbox = inboxRepository.findById(inboxId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "站内信不存在: id=" + inboxId));
+        inbox.setIsRead(true);
+        inbox.setReadAt(LocalDateTime.now());
+        return inboxRepository.save(inbox);
+    }
+
+    /**
+     * 标记「本人」站内信已读（个人中心视角）：仅当站内信属于当前账号时允许，
+     * 否则 403，避免越权标记他人站内信。
+     */
+    @Transactional
+    public NotificationInbox markReadOwn(Long inboxId, String username)
+    {
+        NotificationInbox inbox = inboxRepository.findById(inboxId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "站内信不存在: id=" + inboxId));
+        if (!username.equals(inbox.getRecipientId()))
+        {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "无权操作该站内信");
+        }
         inbox.setIsRead(true);
         inbox.setReadAt(LocalDateTime.now());
         return inboxRepository.save(inbox);

@@ -33,8 +33,8 @@ public class NotificationInbox extends AbstractAuditable
     @Column(name = "notification_id", nullable = false, columnDefinition = "BIGINT COMMENT '通知ID'")
     private Long notificationId;
 
-    /** 接收人标识。 */
-    @Column(name = "recipient_id", nullable = false, length = 64, columnDefinition = "VARCHAR(64) COMMENT '接收人标识'")
+    /** 接收账号（IAM 用户名 username）。 */
+    @Column(name = "recipient_id", nullable = false, length = 64, columnDefinition = "VARCHAR(64) COMMENT '接收账号(username)'")
     private String recipientId;
 
     /** 接收人姓名。 */

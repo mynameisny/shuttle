@@ -35,6 +35,7 @@ public class DriverService
         return driverRepository.save(Driver.builder()
                 .name(req.getName())
                 .phone(req.getPhone())
+                .username(req.getUsername())
                 .status(req.getStatus())
                 .idCardNumber(req.getIdCardNumber())
                 .gender(req.getGender())
@@ -53,6 +54,7 @@ public class DriverService
         List<FieldChange> changes = fieldChangeDetector.diff("DRIVER", d, req);
         d.setName(req.getName());
         d.setPhone(req.getPhone());
+        d.setUsername(req.getUsername());
         d.setStatus(req.getStatus());
         d.setIdCardNumber(req.getIdCardNumber());
         d.setGender(req.getGender());

@@ -53,11 +53,11 @@ public class NotificationDataInitializer implements ApplicationRunner
                 List.of(new RecipientConfig("TRIP_DRIVER", null), new RecipientConfig("TRIP_CONDUCTOR", null)),
                 "trip_cancelled_tpl", null);
 
-        // 司机状态变更：普通，自动，通知指定管理员（手机号可改），渠道站内信
+        // 司机状态变更：普通，自动，通知指定管理员账号（用户名），渠道站内信
         initRule("driver.status_changed", "DRIVER_STATUS_RULE", "司机状态变更通知",
                 Severity.NORMAL, TriggerMode.AUTO, DeliveryPolicy.ALL,
                 List.of(ChannelType.INBOX),
-                List.of(new RecipientConfig("CUSTOM_USERS", "13800000000")),
+                List.of(new RecipientConfig("CUSTOM_USERS", "admin")),
                 "driver_status_tpl", null);
     }
 

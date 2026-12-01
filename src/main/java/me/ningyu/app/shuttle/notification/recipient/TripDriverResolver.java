@@ -44,18 +44,24 @@ public class TripDriverResolver implements RecipientResolver
             return List.of();
         }
         Driver driver = assignment.get().getDriver();
-        return List.of(build(driver.getId(), driver.getName(), driver.getPhone()));
+        return List.of(build(driver));
     }
 
-    private Recipient build(Long id, String name, String phone)
+    private Recipient build(Driver driver)
     {
-        String recipientId = (phone != null && !phone.isBlank()) ? phone : String.valueOf(id);
+        String phone = driver.getPhone();
         Map<String, String> contacts = new LinkedHashMap<>();
         if (phone != null && !phone.isBlank())
         {
             contacts.put("SMS", phone);
-            contacts.put("INBOX", phone);
         }
-        return new Recipient(recipientId, "DRIVER", name, contacts);
+        // 有绑定账号才发站内信：recipientId 用账号 username，INBOX 指向该账号
+        if (driver.getUsername() != null && !driver.getUsername().isBlank())
+        {
+            contacts.put("INBOX", driver.getUsername());
+            return new Recipient(driver.getUsername(), "DRIVER", driver.getName(), contacts);
+        }
+        // 无账号：降级为业务标识，仅短信（不落站内信）
+        return new Recipient("driver/" + driver.getId(), "DRIVER", driver.getName(), contacts);
     }
 }

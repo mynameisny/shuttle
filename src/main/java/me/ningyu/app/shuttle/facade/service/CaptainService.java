@@ -34,6 +34,7 @@ public class CaptainService
         return captainRepository.save(Captain.builder()
                 .name(req.getName())
                 .phone(req.getPhone())
+                .username(req.getUsername())
                 .gender(req.getGender())
                 .idCardNumber(req.getIdCardNumber())
                 .avatarUrl(req.getAvatarUrl())
@@ -48,6 +49,7 @@ public class CaptainService
         List<FieldChange> changes = fieldChangeDetector.diff("CAPTAIN", c, req);
         c.setName(req.getName());
         c.setPhone(req.getPhone());
+        c.setUsername(req.getUsername());
         c.setGender(req.getGender());
         c.setIdCardNumber(req.getIdCardNumber());
         c.setAvatarUrl(req.getAvatarUrl());

@@ -42,18 +42,24 @@ public class TripConductorResolver implements RecipientResolver
             return List.of();
         }
         Captain captain = assignment.get().getCaptain();
-        return List.of(build(captain.getId(), captain.getName(), captain.getPhone()));
+        return List.of(build(captain));
     }
 
-    private Recipient build(Long id, String name, String phone)
+    private Recipient build(Captain captain)
     {
-        String recipientId = (phone != null && !phone.isBlank()) ? phone : String.valueOf(id);
+        String phone = captain.getPhone();
         Map<String, String> contacts = new LinkedHashMap<>();
         if (phone != null && !phone.isBlank())
         {
             contacts.put("SMS", phone);
-            contacts.put("INBOX", phone);
         }
-        return new Recipient(recipientId, "CAPTAIN", name, contacts);
+        // 有绑定账号才发站内信：recipientId 用账号 username，INBOX 指向该账号
+        if (captain.getUsername() != null && !captain.getUsername().isBlank())
+        {
+            contacts.put("INBOX", captain.getUsername());
+            return new Recipient(captain.getUsername(), "CAPTAIN", captain.getName(), contacts);
+        }
+        // 无账号：降级为业务标识，仅短信（不落站内信）
+        return new Recipient("captain/" + captain.getId(), "CAPTAIN", captain.getName(), contacts);
     }
 }

@@ -29,7 +29,7 @@ public class NotificationRecipient extends AbstractAuditable
     @JoinColumn(name = "notification_id", nullable = false, columnDefinition = "BIGINT COMMENT '通知'")
     private Notification notification;
 
-    /** 接收人标识（手机号或业务 ID）。 */
+    /** 接收人标识（有账号时为账号 username，无账号时为业务标识如 driver/12）。 */
     @Column(name = "recipient_id", nullable = false, length = 64, columnDefinition = "VARCHAR(64) COMMENT '接收人标识'")
     private String recipientId;
 

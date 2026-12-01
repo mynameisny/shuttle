@@ -214,6 +214,12 @@
                 <input type="text" class="input" id="fCompany" maxlength="100" placeholder="如 北京新朗途客运有限公司">
             </div>
         </div>
+        <div class="field-row">
+            <div class="field">
+                <label>绑定账号</label>
+                <input type="text" class="input" id="fUsername" maxlength="50" placeholder="登录用户名，选填（用于接收站内信）">
+            </div>
+        </div>
         <div class="btn-row">
             <button class="btn" id="btnCancel">取消</button>
             <button class="btn btn-primary" id="btnSave">保存</button>
@@ -322,6 +328,8 @@
         { key: 'phone', label: '手机号', cell: d =>
             '<td class="mono">' + (d.phone ? esc(d.phone) : '<span class="muted">未填写</span>') + '</td>' },
         { key: 'status', label: '状态', cell: d => '<td>' + driverStatusPill(d.status) + '</td>' },
+        { key: 'username', label: '绑定账号', cell: d =>
+            '<td>' + (d.username ? '<span class="mono">' + esc(d.username) + '</span>' : '<span class="muted">未绑定</span>') + '</td>' },
         { key: 'licenseClass', label: '准驾车型', cell: d =>
             '<td>' + (d.licenseClass ? esc(d.licenseClass) : '<span class="muted">—</span>') + '</td>' },
         { key: 'company', label: '所属公司', cell: d =>
@@ -358,7 +366,7 @@
         const kw = $('searchInput').value.trim().toLowerCase();
         const list = drivers.filter(d => {
             if (!kw) return true;
-            const hay = [d.name, d.phone, d.status, d.idCardNumber, d.licenseClass, d.licenseNumber].filter(Boolean).join(' ');
+            const hay = [d.name, d.phone, d.status, d.username, d.idCardNumber, d.licenseClass, d.licenseNumber].filter(Boolean).join(' ');
             return hay.toLowerCase().includes(kw);
         });
         const tbody = $('tbody');
@@ -404,6 +412,7 @@
         $('fLicenseClass').value = d ? (d.licenseClass || '') : '';
         $('fLicenseNumber').value = d ? (d.licenseNumber || '') : '';
         $('fCompany').value = d ? (d.company || '') : '';
+        $('fUsername').value = d ? (d.username || '') : '';
         renderAvatarBox(d ? d.avatarUrl : null);
         $('modal').style.display = '';
         $('fName').focus();
@@ -446,6 +455,7 @@
             licenseClass: $('fLicenseClass').value.trim() || null,
             licenseNumber: $('fLicenseNumber').value.trim() || null,
             company: $('fCompany').value.trim() || null,
+            username: $('fUsername').value.trim() || null,
             avatarUrl: $('fAvatar').value || null
         };
         try {
@@ -484,7 +494,7 @@
         fd.append('file', file);
         fd.append('dir', 'avatars');
         try {
-            const res = await api('/api/upload', { method: 'POST', body: fd });
+            const res = await api('/api/files', { method: 'POST', body: fd });
             renderAvatarBox(res.url);
             toast('头像已上传');
         } catch (err) { toast('上传失败：' + err.message, true); }

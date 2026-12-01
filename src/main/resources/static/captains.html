@@ -109,6 +109,7 @@
                             <th>姓名</th>
                             <th>电话</th>
                             <th>身份证号</th>
+                            <th>绑定账号</th>
                             <th class="col-actions">操作</th>
                         </tr>
                         </thead>
@@ -155,6 +156,10 @@
         <div class="field">
             <label>身份证号</label>
             <input type="text" class="input" id="fIdCard" maxlength="18" placeholder="18 位身份证号">
+        </div>
+        <div class="field">
+            <label>绑定账号</label>
+            <input type="text" class="input" id="fUsername" maxlength="50" placeholder="登录用户名，选填（用于接收站内信）">
         </div>
         <div class="btn-row">
             <button class="btn" id="btnCancel">取消</button>
@@ -244,10 +249,11 @@
     function render() {
         const kw = $('searchInput').value.trim().toLowerCase();
         const list = captains.filter(c => !kw ||
-            (c.name || '').toLowerCase().includes(kw) || (c.phone || '').toLowerCase().includes(kw));
+            (c.name || '').toLowerCase().includes(kw) || (c.phone || '').toLowerCase().includes(kw) ||
+            (c.username || '').toLowerCase().includes(kw));
         const tbody = $('tbody');
         if (!list.length) {
-            tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">' +
+            tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state">' +
                 '<div class="em-title">没有匹配的车长</div>' +
                 '<div class="em-desc">点击右上角「新增车长」创建</div></div></td></tr>';
             return;
@@ -257,6 +263,7 @@
             '<td class="strong">' + captainAvatar(c) + esc(c.name || '—') + '</td>' +
             '<td class="mono">' + (c.phone ? esc(c.phone) : '<span class="muted">—</span>') + '</td>' +
             '<td>' + maskedCell(c.idCardNumber) + '</td>' +
+            '<td>' + (c.username ? '<span class="mono">' + esc(c.username) + '</span>' : '<span class="muted">未绑定</span>') + '</td>' +
             '<td class="col-actions">' +
             (can('/api/captains', 'PUT') ? '<button class="btn btn-sm" data-edit="' + c.id + '">编辑</button> ' : '') +
             (can('/api/captains', 'DELETE') ? '<button class="btn btn-sm btn-danger" data-del="' + c.id + '">删除</button>' : '') + '</td>' +
@@ -274,6 +281,7 @@
         $('fGender').value = c ? (c.gender || '') : '';
         $('fPhone').value = c ? (c.phone || '') : '';
         $('fIdCard').value = c ? (c.idCardNumber || '') : '';
+        $('fUsername').value = c ? (c.username || '') : '';
         renderAvatarBox(c ? c.avatarUrl : null);
         $('modal').style.display = '';
         $('fName').focus();
@@ -300,7 +308,7 @@
         const idCard = $('fIdCard').value.trim() || null;
         if (!name) { toast('姓名不能为空', true); return; }
         if (idCard && !/^\d{17}[\dXx]$/.test(idCard)) { toast('身份证号格式不正确（应为 18 位，末位可为 X）', true); return; }
-        const body = { name: name, phone: phone, gender: gender, idCardNumber: idCard, avatarUrl: $('fAvatar').value || null };
+        const body = { name: name, phone: phone, gender: gender, idCardNumber: idCard, username: $('fUsername').value.trim() || null, avatarUrl: $('fAvatar').value || null };
         try {
             if (editingId) {
                 await api('/api/captains/' + editingId, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -345,7 +353,7 @@
         fd.append('file', file);
         fd.append('dir', 'avatars');
         try {
-            const res = await api('/api/upload', { method: 'POST', body: fd });
+            const res = await api('/api/files', { method: 'POST', body: fd });
             renderAvatarBox(res.url);
             toast('头像已上传');
         } catch (err) { toast('上传失败：' + err.message, true); }

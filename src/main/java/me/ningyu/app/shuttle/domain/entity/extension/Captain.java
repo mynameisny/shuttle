@@ -40,6 +40,14 @@ public class Captain extends AbstractAuditable
     private String phone;
 
     /**
+     * 绑定登录账号用户名（关联 IAM 账号，可空）。
+     *
+     * <p>为空表示该车长无登录账号：通知只发短信（SMS），不落站内信（INBOX）。
+     */
+    @Column(name = "username", length = 50, columnDefinition = "VARCHAR(50) COMMENT '绑定账号用户名'")
+    private String username;
+
+    /**
      * 性别（男 / 女）。
      */
     @Column(name = "gender", columnDefinition = "VARCHAR(10) COMMENT '性别'")
