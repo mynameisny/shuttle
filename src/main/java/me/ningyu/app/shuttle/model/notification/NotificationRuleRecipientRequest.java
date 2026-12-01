@@ -21,6 +21,6 @@ public class NotificationRuleRecipientRequest
     @NotBlank(message = "接收人解析器类型不能为空")
     private String resolverType;
 
-    /** 解析器参数（如 CUSTOM_USERS 的手机号，逗号分隔）。 */
+    /** 解析器参数（如 CUSTOM_USERS 的账号用户名，逗号分隔）。 */
     private String customValue;
 }

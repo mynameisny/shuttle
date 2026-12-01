@@ -43,7 +43,7 @@ public class IamUser extends AbstractAuditable
     @Column(name = "display_name", length = 50, columnDefinition = "VARCHAR(50) COMMENT '显示名/真实姓名'")
     private String displayName;
 
-    /** 手机号（可用于找回 / 通知接收人标识）。 */
+    /** 手机号（可用于找回 / 短信通知联系方式）。 */
     @Column(name = "phone", length = 20, columnDefinition = "VARCHAR(20) COMMENT '手机号'")
     private String phone;
 

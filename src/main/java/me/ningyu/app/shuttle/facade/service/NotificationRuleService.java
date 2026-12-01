@@ -53,7 +53,7 @@ public class NotificationRuleService
     {
         RESOLVER_META.put("TRIP_DRIVER", new ResolverMeta("班次司机", false));
         RESOLVER_META.put("TRIP_CONDUCTOR", new ResolverMeta("班次车长", false));
-        RESOLVER_META.put("CUSTOM_USERS", new ResolverMeta("指定人员(手机号)", true));
+        RESOLVER_META.put("CUSTOM_USERS", new ResolverMeta("指定人员(账号)", true));
     }
 
     @Transactional
