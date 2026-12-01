@@ -1279,7 +1279,7 @@
             fd.append('file', file);
             fd.append('dir', 'stops');
             try {
-                const res = await api('/api/upload', { method: 'POST', body: fd });
+                const res = await api('/api/files', { method: 'POST', body: fd });
                 photoUrls.push(res.url);
             } catch (err) { toast('上传失败：' + err.message, true); }
         }

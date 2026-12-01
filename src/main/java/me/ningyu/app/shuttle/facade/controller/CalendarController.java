@@ -87,10 +87,10 @@ public class CalendarController
         return ResponseEntity.ok(calendarService.getAllCalendars());
     }
 
-    @GetMapping("/active-on/{date}")
+    @GetMapping("/active-on")
     @Operation(summary = "查询某日期生效的日历", description = "返回 startDate <= date <= endDate 的日历列表")
     public ResponseEntity<List<Calendar>> getActiveOn(
-            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date)
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date)
     {
         return ResponseEntity.ok(calendarService.getCalendarsActiveOn(date));
     }
@@ -136,12 +136,15 @@ public class CalendarController
         return ResponseEntity.ok(calendarService.replaceCalendarDates(id, requests));
     }
 
-    @DeleteMapping("/dates/{dateId}")
+    @DeleteMapping("/{id}/dates/{dateId}")
     @Operation(summary = "删除例外日期")
     public ResponseEntity<Void> deleteDate(
+            @Parameter(name = "id", in = ParameterIn.PATH, required = true, description = "日历ID", schema = @Schema(type = "long"))
+            @PathVariable Long id,
             @Parameter(name = "dateId", in = ParameterIn.PATH, required = true, description = "例外日期主键", schema = @Schema(type = "long"))
             @PathVariable Long dateId)
     {
+        calendarService.getCalendarById(id);
         calendarService.deleteCalendarDate(dateId);
         return ResponseEntity.noContent().build();
     }

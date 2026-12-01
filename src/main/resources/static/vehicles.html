@@ -500,7 +500,7 @@
                 const fd = new FormData();
                 fd.append('file', file);
                 fd.append('dir', 'vehicles');
-                const res = await api('/api/upload', { method: 'POST', body: fd });
+                const res = await api('/api/files', { method: 'POST', body: fd });
                 arr.push(res.url);
             }
             $('fPhoto').value = arr.join(',');

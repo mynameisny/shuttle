@@ -288,12 +288,12 @@
         try {
             if (editingId) {
                 await api('/api/routes/' + editingId, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-                await api('/api/networks/routes/' + editingId, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tagIds) });
+                await api('/api/routes/' + editingId + '/networks', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tagIds) });
                 toast('已更新：' + longName);
             } else {
                 const created = await api('/api/routes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ routeId: routeId }, body)) });
                 if (tagIds.length && created && created.id) {
-                    await api('/api/networks/routes/' + created.id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tagIds) });
+                    await api('/api/routes/' + created.id + '/networks', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tagIds) });
                 }
                 toast('已新增：' + longName);
             }
@@ -342,7 +342,7 @@
             routes.forEach(r => { byId[r.id] = r; });
             routes = orderedIds.map(id => byId[id]).filter(Boolean);
             try {
-                await api('/api/routes/sort', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(orderedIds) });
+                await api('/api/routes', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(orderedIds) });
                 toast('排序已保存');
             } catch (err) {
                 toast('保存排序失败：' + err.message, true);

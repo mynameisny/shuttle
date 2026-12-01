@@ -12,8 +12,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.ningyu.app.shuttle.domain.entity.gtfs.Route;
 import me.ningyu.app.shuttle.domain.entity.gtfs.Trip;
+import me.ningyu.app.shuttle.facade.service.NetworkService;
 import me.ningyu.app.shuttle.facade.service.RouteService;
 import me.ningyu.app.shuttle.facade.service.TripService;
+import me.ningyu.app.shuttle.model.network.RouteNetworkTagsView;
 import me.ningyu.app.shuttle.model.route.CreateRouteRequest;
 import me.ningyu.app.shuttle.model.route.RouteStopsView;
 import me.ningyu.app.shuttle.model.route.UpdateRouteRequest;
@@ -23,6 +25,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 
 @Tag(name = "线路管理")
 @SecurityRequirement(name = "TONY")
@@ -34,6 +37,7 @@ public class RouteController
 {
     private final RouteService routeService;
     private final TripService tripService;
+    private final NetworkService networkService;
 
     @PostMapping
     @Operation(summary = "创建线路", description = "创建新的线路（对应GTFS routes.txt）")
@@ -47,7 +51,7 @@ public class RouteController
         return ResponseEntity.created(location).body(route);
     }
 
-    @PutMapping("/sort")
+    @PatchMapping
     @Operation(summary = "批量排序线路", description = "按传入的有序 id 列表重写 route_sort_order（值为 1..N）")
     public ResponseEntity<Void> reorder(@RequestBody List<Long> orderedIds)
     {
@@ -104,6 +108,39 @@ public class RouteController
             @PathVariable Long id)
     {
         return ResponseEntity.ok(tripService.getTripsByRouteId(id));
+    }
+
+    // ---------- 线路的网络标签（route_networks 多标签，子资源） ----------
+
+    @GetMapping("/{id}/networks")
+    @Operation(summary = "线路的网络标签", description = "获取某线路的全部网络标签")
+    public ResponseEntity<RouteNetworkTagsView> getNetworks(@PathVariable Long id)
+    {
+        return ResponseEntity.ok(networkService.getRouteNetworks(id));
+    }
+
+    @PutMapping("/{id}/networks")
+    @Operation(summary = "全量设置线路标签", description = "覆盖式设置线路的网络标签（传空数组即清空）")
+    public ResponseEntity<RouteNetworkTagsView> setNetworks(@PathVariable Long id,
+                                                            @RequestBody List<String> networkIds)
+    {
+        return ResponseEntity.ok(networkService.setRouteNetworks(id, networkIds));
+    }
+
+    @PostMapping("/{id}/networks")
+    @Operation(summary = "追加线路标签", description = "给线路追加一个网络标签（幂等）")
+    public ResponseEntity<Void> addNetwork(@PathVariable Long id, @RequestBody Map<String, String> body)
+    {
+        networkService.addRouteNetwork(id, body.get("networkId"));
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}/networks/{networkId}")
+    @Operation(summary = "移除线路标签", description = "移除线路上的某个网络标签")
+    public ResponseEntity<Void> removeNetwork(@PathVariable Long id, @PathVariable String networkId)
+    {
+        networkService.removeRouteNetwork(id, networkId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping

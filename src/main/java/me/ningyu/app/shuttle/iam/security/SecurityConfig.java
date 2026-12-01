@@ -53,10 +53,10 @@ public class SecurityConfig
                         // 乘客端公开只读接口（线路地图 / 班车时刻 / 运营分析）
                         .requestMatchers(HttpMethod.GET,
                                 "/api/app-config",
-                                "/api/routes",
+                                "/api/routes", "/api/routes/*/trips",
                                 "/api/shapes/overview", "/api/shapes/*",
                                 "/api/stops", "/api/stops/usage-summary",
-                                "/api/trips/active-on/*", "/api/trips/by-route/*",
+                                "/api/trips/active-on",
                                 "/api/assignments/route/*",
                                 "/api/stop-events/analysis").permitAll()
                         // 其余 API：先认证，再由 jCasbin 按角色授权

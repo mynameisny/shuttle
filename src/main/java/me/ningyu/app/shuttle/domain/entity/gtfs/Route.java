@@ -113,7 +113,7 @@ public class Route extends AbstractAuditable
 
     /**
      * 线路下的班次集合。
-     * 序列化忽略：线路列表接口不应级联携带全部班次（查班次走 GET /api/trips/by-route/{routeId}），
+     * 序列化忽略：线路列表接口不应级联携带全部班次（查班次走 GET /api/routes/{routeId}/trips），
      * 且 Route.trips ↔ Trip.route 双向引用会造成 Jackson 无限循环。
      */
     @OneToMany(mappedBy = "route", cascade = CascadeType.ALL, orphanRemoval = true)

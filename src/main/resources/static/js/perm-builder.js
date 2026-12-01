@@ -15,6 +15,7 @@
         { value: 'GET', label: '读取 (GET)' },
         { value: 'POST', label: '新增 (POST)' },
         { value: 'PUT', label: '更新 (PUT)' },
+        { value: 'PATCH', label: '局部更新 (PATCH)' },
         { value: 'DELETE', label: '删除 (DELETE)' }
     ];
     var EFFECTS = [

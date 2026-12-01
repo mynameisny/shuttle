@@ -10,6 +10,7 @@ import me.ningyu.app.shuttle.notification.domain.Notification;
 import me.ningyu.app.shuttle.notification.domain.NotificationInbox;
 import me.ningyu.app.shuttle.notification.domain.NotificationRecipient;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -50,20 +51,26 @@ public class NotificationController
     }
 
     @GetMapping("/inbox")
-    @Operation(summary = "站内信列表", description = "按接收人标识查询站内信")
-    public ResponseEntity<List<NotificationInbox>> inbox(@Parameter(description = "接收人标识（手机号）") @RequestParam String recipientId)
+    @Operation(summary = "站内信列表", description = "不传 username 查当前登录账号，传 username 查指定账号")
+    public ResponseEntity<List<NotificationInbox>> inbox(
+            @Parameter(description = "账号用户名（可选，默认当前登录账号）") @RequestParam(required = false) String username,
+            Authentication authentication)
     {
-        return ResponseEntity.ok(queryService.listInbox(recipientId));
+        String target = (username != null && !username.isBlank()) ? username.trim() : authentication.getName();
+        return ResponseEntity.ok(queryService.listInbox(target));
     }
 
     @GetMapping("/inbox/unread-count")
-    @Operation(summary = "站内信未读数")
-    public ResponseEntity<Long> unreadCount(@Parameter(description = "接收人标识（手机号）") @RequestParam String recipientId)
+    @Operation(summary = "站内信未读数", description = "不传 username 查当前登录账号，传 username 查指定账号")
+    public ResponseEntity<Long> unreadCount(
+            @Parameter(description = "账号用户名（可选，默认当前登录账号）") @RequestParam(required = false) String username,
+            Authentication authentication)
     {
-        return ResponseEntity.ok(queryService.unreadCount(recipientId));
+        String target = (username != null && !username.isBlank()) ? username.trim() : authentication.getName();
+        return ResponseEntity.ok(queryService.unreadCount(target));
     }
 
-    @PutMapping("/inbox/{id}/read")
+    @PutMapping("/inbox/{id}")
     @Operation(summary = "标记站内信已读")
     public ResponseEntity<NotificationInbox> markRead(@Parameter(description = "站内信主键") @PathVariable Long id)
     {

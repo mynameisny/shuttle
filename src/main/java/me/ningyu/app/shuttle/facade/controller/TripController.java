@@ -101,20 +101,13 @@ public class TripController
         return ResponseEntity.ok(trips);
     }
 
-    @GetMapping("/active-on/{date}")
+    @GetMapping("/active-on")
     @Operation(summary = "查询某运营日运营的班次", description = "结合服务日历（calendar + calendar_dates 例外）判定当天实际运营的班次，可按线路过滤")
     public ResponseEntity<List<Trip>> getActiveOn(
-            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) Long routePk)
     {
         return ResponseEntity.ok(tripService.getTripsActiveOn(date, routePk));
-    }
-
-    @GetMapping("/by-route/{routePk}")
-    @Operation(summary = "查询某线路的全部班次", description = "返回某线路下的全部班次（不按日期过滤），供运营分析页班次下拉使用")
-    public ResponseEntity<List<Trip>> getByRoute(@PathVariable Long routePk)
-    {
-        return ResponseEntity.ok(tripService.getTripsByRoute(routePk));
     }
 
     // ---------- 班次的形状（1:1 单例子资源） ----------

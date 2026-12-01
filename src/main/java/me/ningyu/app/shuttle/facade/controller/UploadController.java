@@ -23,13 +23,13 @@ import java.util.Map;
 @Tag(name = "文件上传")
 @SecurityRequirement(name = "TONY")
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/files")
 @RequiredArgsConstructor
 public class UploadController
 {
     private final StorageService storageService;
 
-    @PostMapping("/upload")
+    @PostMapping
     @Operation(summary = "上传图片", description = "压缩后存盘，返回可访问的相对 URL")
     public ResponseEntity<Map<String, String>> upload(
             @RequestParam("file") MultipartFile file,

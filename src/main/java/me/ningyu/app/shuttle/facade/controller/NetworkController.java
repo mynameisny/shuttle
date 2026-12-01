@@ -13,7 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import me.ningyu.app.shuttle.domain.entity.gtfs.Network;
 import me.ningyu.app.shuttle.facade.service.NetworkService;
 import me.ningyu.app.shuttle.model.network.CreateNetworkRequest;
-import me.ningyu.app.shuttle.model.network.RouteNetworkTagsView;
 import me.ningyu.app.shuttle.model.network.UpdateNetworkRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -79,35 +78,4 @@ public class NetworkController
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/routes/{routePk}")
-    @Operation(summary = "线路的标签", description = "获取某线路的全部网络标签")
-    public ResponseEntity<RouteNetworkTagsView> getRouteTags(@PathVariable Long routePk)
-    {
-        return ResponseEntity.ok(networkService.getRouteNetworks(routePk));
-    }
-
-    @PutMapping("/routes/{routePk}")
-    @Operation(summary = "全量设置线路标签", description = "覆盖式设置线路的网络标签（传空数组即清空）")
-    public ResponseEntity<RouteNetworkTagsView> setRouteTags(
-            @PathVariable Long routePk,
-            @RequestBody List<String> networkIds)
-    {
-        return ResponseEntity.ok(networkService.setRouteNetworks(routePk, networkIds));
-    }
-
-    @PostMapping("/routes/{routePk}/{networkId}")
-    @Operation(summary = "追加线路标签", description = "给线路追加一个网络标签（幂等）")
-    public ResponseEntity<Void> addRouteTag(@PathVariable Long routePk, @PathVariable String networkId)
-    {
-        networkService.addRouteNetwork(routePk, networkId);
-        return ResponseEntity.noContent().build();
-    }
-
-    @DeleteMapping("/routes/{routePk}/{networkId}")
-    @Operation(summary = "移除线路标签", description = "移除线路上的某个网络标签")
-    public ResponseEntity<Void> removeRouteTag(@PathVariable Long routePk, @PathVariable String networkId)
-    {
-        networkService.removeRouteNetwork(routePk, networkId);
-        return ResponseEntity.noContent().build();
-    }
 }

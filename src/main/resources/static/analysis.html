@@ -277,7 +277,7 @@
             return;
         }
         try {
-            const trips = await api('/api/trips/by-route/' + routePk) || [];
+            const trips = await api('/api/routes/' + routePk + '/trips') || [];
             trips.sort((a, b) => (a.directionId || 0) - (b.directionId || 0));
             tripList = trips;
             if (!trips.length) {

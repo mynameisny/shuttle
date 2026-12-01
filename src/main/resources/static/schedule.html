@@ -304,7 +304,7 @@
         if (!date) { toast('请选择日期', true); return; }
         try {
             const [trips, assignment] = await Promise.all([
-                api('/api/trips/active-on/' + date + '?routePk=' + routePk),
+                api('/api/trips/active-on?date=' + date + '&routePk=' + routePk),
                 api('/api/assignments/route/' + routePk).catch(() => null)
             ]);
             lastTrips = trips || [];
