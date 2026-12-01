@@ -25,6 +25,7 @@
         .cal-title { font-size: 14px; font-weight: 600; }
         .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
         .cal-dow { text-align: center; font-size: 11px; color: var(--c-text-3); padding: 2px 0; }
+        .cal-dow.weekend { color: #e8590c; font-weight: 600; }
         .cal-cell {
             text-align: center; padding: 7px 0; font-size: 12px; line-height: 1;
             border-radius: 5px; cursor: pointer; user-select: none;
@@ -33,11 +34,11 @@
         .cal-cell:hover { border-color: var(--c-border); }
         .cal-cell.blank { cursor: default; }
         .cal-cell.blank:hover { border-color: transparent; }
+        .cal-cell.weekend { background: #fafbfc; }
         .cal-cell.removed { background: #fdeceb; border-color: #f3c2bd; color: #c0392b; font-weight: 700; }
         .cal-cell.added { background: #e6f4ea; border-color: #a5d6b0; color: #2b8a3e; font-weight: 700; }
         .cal-legend { display: flex; gap: 14px; margin: 8px 0 4px; font-size: 11px; color: var(--c-text-3); flex-wrap: wrap; }
         .cal-legend .lg-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
-        .lg-none { background: #fff; border: 1px solid #d0d5dd; }
         .lg-removed { background: #fdeceb; border: 1px solid #f3c2bd; }
         .lg-added { background: #e6f4ea; border: 1px solid #a5d6b0; }
         .cal-count { font-size: 11px; color: var(--c-text-3); margin-top: 4px; }
@@ -141,7 +142,7 @@
 <div id="dateModal" class="modal-mask" style="display:none">
     <div class="modal">
         <h3 id="dateModalTitle">例外日期</h3>
-        <p class="modal-desc">在日历上点击日期循环切换：无 → 停运（红）→ 加开（绿）→ 无；也可用 JSON 批量导入后微调</p>
+        <p class="modal-desc">灰底为周末、白底为工作日；点击日期循环切换例外：无 → 停运（红）→ 加开（绿）→ 无；也可用 JSON 批量导入后微调</p>
 
         <div class="cal-nav">
             <button class="btn btn-sm" id="calPrev" type="button">‹ 上月</button>
@@ -150,7 +151,6 @@
         </div>
         <div class="cal-grid" id="calGrid"></div>
         <div class="cal-legend">
-            <span><i class="lg-dot lg-none"></i>无例外（按星期规则）</span>
             <span><i class="lg-dot lg-removed"></i>停运</span>
             <span><i class="lg-dot lg-added"></i>加开</span>
         </div>
@@ -326,7 +326,7 @@
     function renderCalendar() {
         const dowNames = ['一', '二', '三', '四', '五', '六', '日'];
         $('calTitle').textContent = calYear + ' 年 ' + (calMonth + 1) + ' 月';
-        let html = dowNames.map(d => '<div class="cal-dow">' + d + '</div>').join('');
+        let html = dowNames.map((d, i) => '<div class="cal-dow' + (i >= 5 ? ' weekend' : '') + '">' + d + '</div>').join('');
         const first = new Date(calYear, calMonth, 1);
         const startDow = (first.getDay() + 6) % 7; // 周一=0
         const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
@@ -334,8 +334,10 @@
         for (let d = 1; d <= daysInMonth; d++) {
             const key = calYear + '-' + String(calMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
             const st = dateStates[key];
+            const dow = new Date(calYear, calMonth, d).getDay(); // 0=周日 6=周六
+            const wk = (dow === 0 || dow === 6) ? ' weekend' : '';
             const cls = st === 'REMOVED' ? ' removed' : (st === 'ADDED' ? ' added' : '');
-            html += '<div class="cal-cell' + cls + '" data-date="' + key + '">' + d + '</div>';
+            html += '<div class="cal-cell' + wk + cls + '" data-date="' + key + '">' + d + '</div>';
         }
         $('calGrid').innerHTML = html;
         const n = Object.keys(dateStates).length;
